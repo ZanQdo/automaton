@@ -1,0 +1,21 @@
+schema_version = "1.0.0"
+
+id = "automaton"
+version = "5.2.0"
+name = "Automaton"
+tagline = "Automate anything in your project"
+maintainer = "Daniel Salazar"
+type = "add-on"
+
+website = "http://blenderaddon.com/"
+
+tags = ["Pipeline"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+copyright = ["2025 Daniel Salazar",]
+
+[permissions]
+files = "Load files from disk"
