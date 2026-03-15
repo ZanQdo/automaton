@@ -6,23 +6,38 @@ import json
 _is_loading_config = False
 
 # ------------------------------------------------------------------------
-#    JSON Configuration Handlers
+#    Path Resolution Helpers
 # ------------------------------------------------------------------------
+
+def get_scripts_dir(folder):
+    """Resolves the absolute path to the scripts directory based on root and relative path."""
+    if not folder.project_root or not folder.scripts_rel_path:
+        return ""
+    root = bpy.path.abspath(folder.project_root)
+    # Ensure standard OS path separators are used
+    rel_path = os.path.normpath(folder.scripts_rel_path)
+    return os.path.normpath(os.path.join(root, rel_path))
 
 def get_config_path(scripts_dir):
     """Returns the path to the shared config file within the scripts directory."""
-    if not scripts_dir or not os.path.isdir(bpy.path.abspath(scripts_dir)):
+    if not scripts_dir or not os.path.isdir(scripts_dir):
         return None
-    return os.path.join(bpy.path.abspath(scripts_dir), 'automaton_config.json')
+    return os.path.join(scripts_dir, 'automaton_config.json')
+
+
+# ------------------------------------------------------------------------
+#    JSON Configuration Handlers
+# ------------------------------------------------------------------------
 
 def save_config(context, folder):
-    """Writes the current rules and target dir for a specific folder into its JSON file."""
-    config_path = get_config_path(folder.path)
+    """Writes the current rules for a specific folder into its JSON file."""
+    scripts_dir = get_scripts_dir(folder)
+    config_path = get_config_path(scripts_dir)
+    
     if not config_path: 
         return
         
     data = {
-        "target_dir": folder.target_dir,
         "rules": []
     }
     
@@ -37,12 +52,13 @@ def save_config(context, folder):
         with open(config_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=4)
     except Exception as e:
-        print(f"Automaton: Error saving config for {folder.path}: {e}")
+        print(f"Automaton: Error saving config for {scripts_dir}: {e}")
 
 def load_config(context, folder):
     """Reads the shared JSON file for a specific folder and updates the local UI."""
     global _is_loading_config
-    config_path = get_config_path(folder.path)
+    scripts_dir = get_scripts_dir(folder)
+    config_path = get_config_path(scripts_dir)
     
     _is_loading_config = True
     folder.rules.clear()
@@ -55,10 +71,8 @@ def load_config(context, folder):
             # Handle migration from older versions where the config was just a list
             if isinstance(data, list):
                 rules_data = data
-                folder.target_dir = ""
             else:
                 rules_data = data.get("rules", [])
-                folder.target_dir = data.get("target_dir", "")
                 
             for item in rules_data:
                 rule = folder.rules.add()
@@ -66,7 +80,7 @@ def load_config(context, folder):
                 rule.handler_type = item.get("handler_type", "load_post")
                 rule.enabled = item.get("enabled", True)
         except Exception as e:
-            print(f"Automaton: Error loading config for {folder.path}: {e}")
+            print(f"Automaton: Error loading config for {scripts_dir}: {e}")
             
     _is_loading_config = False
 
@@ -97,15 +111,46 @@ def trigger_save(self, context):
                     return
 
 def trigger_load(self, context):
-    """Callback to load rules immediately when a folder path is changed"""
+    """Callback to load rules immediately when a path is changed"""
     global _is_loading_config
     if _is_loading_config:
         return
     if hasattr(self, "rules"): # Ensure self is an AutomatonFolder
         load_config(context, self)
 
+def auto_detect_scripts_path(self, context):
+    """Callback when project_root changes. Attempts to auto-locate scripts."""
+    global _is_loading_config
+    if _is_loading_config:
+        return
+        
+    if self.project_root:
+        abs_root = bpy.path.abspath(self.project_root)
+        
+        # Priority list of relative paths to check
+        typical_paths = [
+            "svn/tools/automaton",
+            "tools/automaton",
+            "pipeline/automaton",
+            "scripts/automaton"
+        ]
+        
+        found = False
+        for rel_path in typical_paths:
+            check_path = os.path.join(abs_root, os.path.normpath(rel_path))
+            if os.path.isdir(check_path):
+                self.scripts_rel_path = rel_path
+                found = True
+                break
+                
+        # Fallback to the requested default if nothing is found and it's currently empty
+        if not found and not self.scripts_rel_path:
+            self.scripts_rel_path = "svn/tools/automaton"
+            
+    trigger_load(self, context)
+
 def get_available_scripts(self, context):
-    """Callback to populate the EnumProperty with scripts from the parent directory."""
+    """Callback to populate the EnumProperty with scripts from the resolved directory."""
     items = [("NONE", "None", "No script selected")]
     try:
         prefs = context.preferences.addons[__package__].preferences
@@ -120,9 +165,9 @@ def get_available_scripts(self, context):
             if parent_folder:
                 break
                 
-        if parent_folder and parent_folder.path:
-            scripts_dir = bpy.path.abspath(parent_folder.path)
-            if os.path.isdir(scripts_dir):
+        if parent_folder:
+            scripts_dir = get_scripts_dir(parent_folder)
+            if scripts_dir and os.path.isdir(scripts_dir):
                 py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
                 for f in sorted(py_files):
                     items.append((f, os.path.splitext(f)[0], ""))
@@ -178,19 +223,18 @@ class AutomatonRule(bpy.types.PropertyGroup):
     )
 
 class AutomatonFolder(bpy.types.PropertyGroup):
-    path: bpy.props.StringProperty(
-        name="Scripts Folder",
-        description="Choose the folder containing automation Python scripts",
+    project_root: bpy.props.StringProperty(
+        name="Project Root",
+        description="Choose the main root directory of your project",
         default="",
         subtype='DIR_PATH',
-        update=trigger_load
+        update=auto_detect_scripts_path
     )
-    target_dir: bpy.props.StringProperty(
-        name="Limit to Dir",
-        description="Optional: Only run this folder's rules if the current blend file is in this directory or subdirectories",
-        subtype='DIR_PATH',
-        default="",
-        update=trigger_save
+    scripts_rel_path: bpy.props.StringProperty(
+        name="Scripts Sub-path",
+        description="Relative path from project root to the scripts folder",
+        default="svn/tools/automaton",
+        update=trigger_load
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
     expanded: bpy.props.BoolProperty(
@@ -225,20 +269,23 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             # Header
             row = box.row(align=True)
             row.prop(folder, "expanded", icon='TRIA_DOWN' if folder.expanded else 'TRIA_RIGHT', text="", emboss=False)
-            row.prop(folder, "path", text="")
+            row.prop(folder, "project_root", text="")
             
             remove_op = row.operator(AUTOMATON_OT_remove_folder.bl_idname, text="", icon='X')
             remove_op.index = i
             
             if folder.expanded:
                 inner_box = box.box()
-                scripts_dir = bpy.path.abspath(folder.path)
+                
+                # Relative Scripts Path Editor
+                inner_box.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
+                
+                scripts_dir = get_scripts_dir(folder)
                 
                 if not scripts_dir or not os.path.isdir(scripts_dir):
-                    inner_box.label(text="Please select a valid folder path above.", icon='ERROR')
+                    inner_box.label(text="Valid folder not found at combined path.", icon='ERROR')
                     continue
                     
-                inner_box.prop(folder, "target_dir", text="Target Project Dir")
                 inner_box.separator()
                 
                 if len(folder.rules) == 0:
@@ -369,26 +416,26 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
         has_valid_scripts = False
         
         for folder in prefs.folders:
-            scripts_dir = bpy.path.abspath(folder.path)
+            scripts_dir = get_scripts_dir(folder)
             
             if not scripts_dir or not os.path.isdir(scripts_dir):
                 continue
                 
-            # Check directory filtering if a target directory was provided for this folder
-            if folder.target_dir:
+            # Filter execution by the chosen project root
+            if folder.project_root:
                 if not bpy.data.filepath:
                     continue  # The file is unsaved, so it can't match a target directory
                 
                 # Get absolute paths to ensure accurate comparisons
                 abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
-                abs_target_dir = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.target_dir)))
+                abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
                 
-                # Append OS separator to the target dir so we don't partially match folder names 
-                if not abs_target_dir.endswith(os.sep):
-                    abs_target_dir += os.sep
+                # Append OS separator so we don't partially match folder names 
+                if not abs_project_root.endswith(os.sep):
+                    abs_project_root += os.sep
                     
-                if not abs_blend_path.startswith(abs_target_dir):
-                    continue  # Blend file is not within the target directory or its subdirectories
+                if not abs_blend_path.startswith(abs_project_root):
+                    continue  # Blend file is not within the project directory or its subdirectories
 
             py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
             if not py_files:
@@ -399,7 +446,6 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             box = layout.box()
             box.label(text=os.path.basename(scripts_dir) or scripts_dir, icon='FILE_FOLDER')
             
-            # Use column layout instead of forced alignment to allow for inner grouping
             col = box.column()
             for py_file in sorted(py_files):
                 script_box = col.box()
@@ -441,7 +487,7 @@ def run_automated_scripts(handler_name):
     prefs = addon_prefs.preferences
     
     for folder in prefs.folders:
-        scripts_dir = bpy.path.abspath(folder.path)
+        scripts_dir = get_scripts_dir(folder)
         config_path = get_config_path(scripts_dir)
         
         if not config_path or not os.path.exists(config_path):
@@ -457,26 +503,23 @@ def run_automated_scripts(handler_name):
             
         if isinstance(data, list):
             rules = data
-            target_dir = ""
         else:
             rules = data.get("rules", [])
-            target_dir = data.get("target_dir", "")
             
-        # Check directory filtering if a target directory was provided for this folder
-        if target_dir:
+        # Filter execution by the chosen project root
+        if folder.project_root:
             if not bpy.data.filepath:
                 continue  # The file is unsaved, so it can't match a target directory
             
             # Get absolute paths to ensure accurate comparisons
             abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
-            abs_target_dir = os.path.normcase(os.path.abspath(bpy.path.abspath(target_dir)))
+            abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
             
-            # Append OS separator to the target dir so we don't partially match folder names 
-            # e.g., /project1 wouldn't accidentally match /project10
-            if not abs_target_dir.endswith(os.sep):
-                abs_target_dir += os.sep
+            # Append OS separator so we don't partially match folder names 
+            if not abs_project_root.endswith(os.sep):
+                abs_project_root += os.sep
                 
-            if not abs_blend_path.startswith(abs_target_dir):
+            if not abs_blend_path.startswith(abs_project_root):
                 continue  # Blend file is not within the target directory or its subdirectories
                 
         # Run triggered scripts from this folder
