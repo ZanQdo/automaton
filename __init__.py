@@ -373,6 +373,22 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             
             if not scripts_dir or not os.path.isdir(scripts_dir):
                 continue
+                
+            # Check directory filtering if a target directory was provided for this folder
+            if folder.target_dir:
+                if not bpy.data.filepath:
+                    continue  # The file is unsaved, so it can't match a target directory
+                
+                # Get absolute paths to ensure accurate comparisons
+                abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
+                abs_target_dir = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.target_dir)))
+                
+                # Append OS separator to the target dir so we don't partially match folder names 
+                if not abs_target_dir.endswith(os.sep):
+                    abs_target_dir += os.sep
+                    
+                if not abs_blend_path.startswith(abs_target_dir):
+                    continue  # Blend file is not within the target directory or its subdirectories
 
             py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
             if not py_files:
@@ -383,12 +399,30 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             box = layout.box()
             box.label(text=os.path.basename(scripts_dir) or scripts_dir, icon='FILE_FOLDER')
             
-            col = box.column(align=True)
+            # Use column layout instead of forced alignment to allow for inner grouping
+            col = box.column()
             for py_file in sorted(py_files):
+                script_box = col.box()
                 full_path = os.path.join(scripts_dir, py_file)
                 display_name = os.path.splitext(py_file)[0]
-                op = col.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
+                
+                # Execution button
+                op = script_box.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
                 op.filepath = full_path
+                
+                # Look up active triggers for this specific script
+                active_triggers = [r for r in folder.rules if r.script_file == py_file and r.enabled]
+                if active_triggers:
+                    for r in active_triggers:
+                        # Extract the human-readable Enum name if possible
+                        try:
+                            trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
+                        except KeyError:
+                            trigger_name = r.handler_type
+                            
+                        trigger_row = script_box.row()
+                        trigger_row.alignment = 'RIGHT'
+                        trigger_row.label(text=f"Auto: {trigger_name}", icon='TIME')
 
         if not has_valid_scripts:
             layout.label(text="No python scripts found in configured folders.")
