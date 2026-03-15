@@ -1,31 +1,116 @@
 import bpy
 import os
 import traceback
+import json
+
+_is_loading_config = False
+
+# ------------------------------------------------------------------------
+#    JSON Configuration Handlers
+# ------------------------------------------------------------------------
+
+def get_config_path(scripts_dir):
+    """Returns the path to the shared config file within the scripts directory."""
+    if not scripts_dir or not os.path.isdir(scripts_dir):
+        return None
+    return os.path.join(scripts_dir, 'automaton_config.json')
+
+def save_config(context=None):
+    """Writes the current rules from the UI into the shared JSON file."""
+    if context is None:
+        context = bpy.context
+    
+    prefs = context.preferences.addons.get(__package__)
+    if not prefs: return
+    prefs = prefs.preferences
+    
+    scripts_dir = bpy.path.abspath(prefs.scripts_directory)
+    config_path = get_config_path(scripts_dir)
+    
+    if not config_path: return
+        
+    data = []
+    for rule in prefs.rules:
+        data.append({
+            "script_file": rule.script_file,
+            "handler_type": rule.handler_type,
+            "enabled": rule.enabled
+        })
+        
+    try:
+        with open(config_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=4)
+    except Exception as e:
+        print(f"Automaton: Error saving config: {e}")
+
+def load_config(context=None):
+    """Reads the shared JSON file and updates the local Blender UI."""
+    global _is_loading_config
+    if context is None:
+        context = bpy.context
+        
+    prefs = context.preferences.addons.get(__package__)
+    if not prefs: return
+    prefs = prefs.preferences
+    
+    scripts_dir = bpy.path.abspath(prefs.scripts_directory)
+    config_path = get_config_path(scripts_dir)
+    
+    _is_loading_config = True
+    prefs.rules.clear()
+    
+    if config_path and os.path.exists(config_path):
+        try:
+            with open(config_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                
+            for item in data:
+                rule = prefs.rules.add()
+                rule.script_file = item.get("script_file", "NONE")
+                rule.handler_type = item.get("handler_type", "load_post")
+                rule.enabled = item.get("enabled", True)
+        except Exception as e:
+            print(f"Automaton: Error loading config: {e}")
+            
+    _is_loading_config = False
+
 
 # ------------------------------------------------------------------------
 #    Properties & Data
 # ------------------------------------------------------------------------
 
+def trigger_save(self, context):
+    """Callback to trigger auto-saving when a user edits a property in the UI"""
+    global _is_loading_config
+    if not _is_loading_config:
+        save_config(context)
+
+def update_scripts_dir(self, context):
+    """Callback to load rules immediately when the scripts directory is changed"""
+    load_config(context)
+
 def get_available_scripts(self, context):
     """Callback to populate the EnumProperty with scripts from the directory."""
+    items = [("NONE", "None", "No script selected")]
     try:
         prefs = context.preferences.addons[__package__].preferences
         scripts_dir = bpy.path.abspath(prefs.scripts_directory)
         if not scripts_dir or not os.path.isdir(scripts_dir):
-            return [("NONE", "None", "No valid directory")]
+            return items
         
         py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
-        if not py_files:
-            return [("NONE", "None", "No scripts found")]
+        for f in sorted(py_files):
+            items.append((f, os.path.splitext(f)[0], ""))
             
-        return [(f, os.path.splitext(f)[0], "") for f in sorted(py_files)]
+        return items
     except Exception:
-        return [("NONE", "None", "Error loading scripts")]
+        return items
 
 class AutomatonRule(bpy.types.PropertyGroup):
     script_file: bpy.props.EnumProperty(
         name="Script",
-        items=get_available_scripts
+        items=get_available_scripts,
+        update=trigger_save
     )
     handler_type: bpy.props.EnumProperty(
         name="Event",
@@ -38,11 +123,13 @@ class AutomatonRule(bpy.types.PropertyGroup):
             ('frame_change_pre', "Before Frame Change", "Run before frame change"),
             ('frame_change_post', "After Frame Change", "Run after frame change"),
             ('depsgraph_update_post', "After Depsgraph Update", "Run after scene data updates"),
-        ]
+        ],
+        update=trigger_save
     )
     enabled: bpy.props.BoolProperty(
         name="Enabled",
-        default=True
+        default=True,
+        update=trigger_save
     )
 
 
@@ -57,7 +144,8 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         name="Scripts Folder",
         description="Choose the folder containing your automation Python scripts",
         default="",
-        subtype='DIR_PATH'
+        subtype='DIR_PATH',
+        update=update_scripts_dir
     )
     
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
@@ -75,7 +163,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         layout.separator()
 
         # -- Automated Triggers Block --
-        layout.label(text="Automated Triggers:")
+        row = layout.row()
+        row.label(text="Automated Triggers (Shared Config):")
+        row.operator("automaton.reload_config", text="Sync from File", icon='FILE_REFRESH')
+        
         box = layout.box()
         
         if len(self.rules) == 0:
@@ -128,6 +219,7 @@ class AUTOMATON_OT_add_rule(bpy.types.Operator):
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
         prefs.rules.add()
+        save_config(context)
         return {'FINISHED'}
 
 
@@ -141,6 +233,18 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
         prefs.rules.remove(self.index)
+        save_config(context)
+        return {'FINISHED'}
+
+
+class AUTOMATON_OT_reload_config(bpy.types.Operator):
+    """Reload the automation rules from the shared config file"""
+    bl_idname = "automaton.reload_config"
+    bl_label = "Reload Config"
+    
+    def execute(self, context):
+        load_config(context)
+        self.report({'INFO'}, "Rules synced from automaton_config.json")
         return {'FINISHED'}
 
 
@@ -192,7 +296,7 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
 # ------------------------------------------------------------------------
 
 def run_automated_scripts(handler_name):
-    """Reads preferences and executes any script mapped to this handler_name"""
+    """Reads directly from the JSON file to execute mapped scripts, ignoring local user prefs."""
     addon_prefs = bpy.context.preferences.addons.get(__package__)
     if not addon_prefs:
         return
@@ -200,18 +304,31 @@ def run_automated_scripts(handler_name):
     prefs = addon_prefs.preferences
     scripts_dir = bpy.path.abspath(prefs.scripts_directory)
     
-    if not scripts_dir or not os.path.isdir(scripts_dir):
+    config_path = get_config_path(scripts_dir)
+    if not config_path or not os.path.exists(config_path):
         return
 
-    for rule in prefs.rules:
-        if rule.enabled and rule.handler_type == handler_name and rule.script_file != 'NONE':
-            filepath = os.path.join(scripts_dir, rule.script_file)
+    # Direct JSON Read (Pulls latest shared rules instantly)
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            rules = json.load(f)
+    except Exception as e:
+        print(f"Automaton: Failed to read shared config {e}")
+        return
+
+    for rule in rules:
+        if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
+            script_name = rule.get('script_file')
+            if not script_name or script_name == 'NONE':
+                continue
+                
+            filepath = os.path.join(scripts_dir, script_name)
             if os.path.exists(filepath):
                 try:
                     with open(filepath, 'r', encoding='utf-8') as f:
                         exec(compile(f.read(), filepath, 'exec'), globals())
                 except Exception as e:
-                    print(f"Automaton Error [{handler_name}]: Failed to run {rule.script_file}")
+                    print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
                     traceback.print_exc()
 
 # We use generic *args and **kwargs to safely wrap handlers that pass different arguments
@@ -276,6 +393,7 @@ classes = (
     AUTOMATON_OT_run_script,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
+    AUTOMATON_OT_reload_config,
     AUTOMATON_PT_main_panel,
 )
 
