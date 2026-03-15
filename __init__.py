@@ -596,6 +596,14 @@ def unregister_handlers():
 #    Registration
 # ------------------------------------------------------------------------
 
+def sync_ui_with_configs():
+    """Timer callback to sync the preferences UI with shared JSON configs on load."""
+    prefs = bpy.context.preferences.addons.get(__package__)
+    if prefs:
+        for folder in prefs.preferences.folders:
+            load_config(bpy.context, folder)
+    return None
+
 classes = (
     AutomatonRule,
     AutomatonFolder,
@@ -612,8 +620,12 @@ def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     register_handlers()
+    # Execute sync once shortly after addon loads
+    bpy.app.timers.register(sync_ui_with_configs, first_interval=0.1)
 
 def unregister():
+    if bpy.app.timers.is_registered(sync_ui_with_configs):
+        bpy.app.timers.unregister(sync_ui_with_configs)
     unregister_handlers()
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
