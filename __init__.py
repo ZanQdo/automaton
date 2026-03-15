@@ -83,8 +83,9 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
         col = layout.column(align=True)
         for py_file in sorted(py_files):
             full_path = os.path.join(scripts_dir, py_file)
-            # Create a button for each script
-            op = col.operator(AUTOMATON_OT_run_script.bl_idname, text=py_file, icon='FILE_SCRIPT')
+            # Create a button for each script, removing the .py extension for the display name
+            display_name = os.path.splitext(py_file)[0]
+            op = col.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='FILE_SCRIPT')
             op.filepath = full_path
 
 
