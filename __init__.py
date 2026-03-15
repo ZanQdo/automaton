@@ -65,6 +65,32 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "scripts_directory")
+        
+        scripts_dir = bpy.path.abspath(self.scripts_directory)
+        
+        if not scripts_dir or not os.path.isdir(scripts_dir):
+            layout.label(text="Set a valid script folder above.", icon='ERROR')
+            return
+
+        layout.separator()
+
+        # -- Automated Triggers Block --
+        layout.label(text="Automated Triggers:")
+        box = layout.box()
+        
+        if len(self.rules) == 0:
+            box.label(text="No triggers set.", icon='INFO')
+            
+        for i, rule in enumerate(self.rules):
+            row = box.row(align=True)
+            row.prop(rule, "enabled", text="")
+            row.prop(rule, "script_file", text="")
+            row.prop(rule, "handler_type", text="")
+            
+            remove_op = row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
+            remove_op.index = i
+            
+        box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Trigger", icon='ADD')
 
 
 # ------------------------------------------------------------------------
@@ -123,8 +149,8 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
 # ------------------------------------------------------------------------
 
 class AUTOMATON_PT_main_panel(bpy.types.Panel):
-    """Creates a Panel in the Object properties window"""
-    bl_label = "Automaton"
+    """Creates a Panel in the 3D Viewport N-Panel"""
+    bl_label = "Automaton Scripts"
     bl_idname = "AUTOMATON_PT_main_panel"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
@@ -141,7 +167,7 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
         scripts_dir = bpy.path.abspath(prefs.scripts_directory)
         
         if not scripts_dir or not os.path.isdir(scripts_dir):
-            layout.label(text="Set a valid script folder in Preferences.", icon='ERROR')
+            layout.label(text="Please set a valid script folder in Preferences.", icon='ERROR')
             layout.operator("preferences.addon_show", text="Open Preferences").module = __package__
             return
 
@@ -151,34 +177,14 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             layout.label(text="No python scripts found.")
             return
 
-        # -- Manual Execution Block --
-        layout.label(text="Manual Scripts:")
+        layout.label(text="Available Scripts:")
+        
         col = layout.column(align=True)
         for py_file in sorted(py_files):
             full_path = os.path.join(scripts_dir, py_file)
             display_name = os.path.splitext(py_file)[0]
             op = col.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
             op.filepath = full_path
-
-        layout.separator()
-
-        # -- Automated Triggers Block --
-        layout.label(text="Automated Triggers:")
-        box = layout.box()
-        
-        if len(prefs.rules) == 0:
-            box.label(text="No triggers set.", icon='INFO')
-            
-        for i, rule in enumerate(prefs.rules):
-            row = box.row(align=True)
-            row.prop(rule, "enabled", text="")
-            row.prop(rule, "script_file", text="")
-            row.prop(rule, "handler_type", text="")
-            
-            remove_op = row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
-            remove_op.index = i
-            
-        box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Trigger", icon='ADD')
 
 
 # ------------------------------------------------------------------------
