@@ -25,9 +25,9 @@ def get_config_path(scripts_dir):
     return os.path.join(scripts_dir, 'automaton_config.json')
 
 def get_kitsu_project_root(context):
-    """Helper to safely find the Kitsu project root directory regardless of addon ID."""
+    """Helper to safely find the Kitsu project root directory."""
     for key in context.preferences.addons.keys():
-        if "kitsu" in key.lower():
+        if "blender_kitsu" in key:
             addon = context.preferences.addons.get(key)
             if addon and hasattr(addon, "preferences"):
                 if hasattr(addon.preferences, "project_root_dir"):
