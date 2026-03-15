@@ -24,6 +24,16 @@ def get_config_path(scripts_dir):
         return None
     return os.path.join(scripts_dir, 'automaton_config.json')
 
+def get_kitsu_project_root(context):
+    """Helper to safely find the Kitsu project root directory regardless of addon ID."""
+    for key in context.preferences.addons.keys():
+        if "kitsu" in key.lower():
+            addon = context.preferences.addons.get(key)
+            if addon and hasattr(addon, "preferences"):
+                if hasattr(addon.preferences, "project_root_dir"):
+                    return addon.preferences.project_root_dir
+    return ""
+
 
 # ------------------------------------------------------------------------
 #    JSON Configuration Handlers
@@ -339,7 +349,13 @@ class AUTOMATON_OT_add_folder(bpy.types.Operator):
     
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
-        prefs.folders.add()
+        folder = prefs.folders.add()
+        
+        # Auto-fill project root from blender-kitsu if available
+        kitsu_root = get_kitsu_project_root(context)
+        if kitsu_root:
+            folder.project_root = kitsu_root
+                
         return {'FINISHED'}
 
 
@@ -676,8 +692,17 @@ def unregister_handlers():
 def sync_ui_with_configs():
     """Timer callback to sync the preferences UI with shared JSON configs on load."""
     prefs = bpy.context.preferences.addons.get(__package__)
-    if prefs:
-        for folder in prefs.preferences.folders:
+    if prefs and hasattr(prefs, 'preferences'):
+        addon_prefs = prefs.preferences
+        
+        # Auto-setup from Kitsu if no projects exist
+        if len(addon_prefs.folders) == 0:
+            kitsu_root = get_kitsu_project_root(bpy.context)
+            if kitsu_root:
+                folder = addon_prefs.folders.add()
+                folder.project_root = kitsu_root
+                
+        for folder in addon_prefs.folders:
             load_config(bpy.context, folder)
     return None
 
