@@ -421,8 +421,8 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                             trigger_name = r.handler_type
                             
                         trigger_row = script_box.row()
-                        trigger_row.alignment = 'RIGHT'
-                        trigger_row.label(text=f"Auto: {trigger_name}", icon='TIME')
+                        trigger_row.alignment = 'LEFT'
+                        trigger_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
 
         if not has_valid_scripts:
             layout.label(text="No python scripts found in configured folders.")
