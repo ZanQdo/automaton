@@ -11,27 +11,23 @@ _is_loading_config = False
 
 def get_config_path(scripts_dir):
     """Returns the path to the shared config file within the scripts directory."""
-    if not scripts_dir or not os.path.isdir(scripts_dir):
+    if not scripts_dir or not os.path.isdir(bpy.path.abspath(scripts_dir)):
         return None
-    return os.path.join(scripts_dir, 'automaton_config.json')
+    return os.path.join(bpy.path.abspath(scripts_dir), 'automaton_config.json')
 
-def save_config(context=None):
-    """Writes the current rules from the UI into the shared JSON file."""
-    if context is None:
-        context = bpy.context
-    
-    prefs = context.preferences.addons.get(__package__)
-    if not prefs: return
-    prefs = prefs.preferences
-    
-    scripts_dir = bpy.path.abspath(prefs.scripts_directory)
-    config_path = get_config_path(scripts_dir)
-    
-    if not config_path: return
+def save_config(context, folder):
+    """Writes the current rules and target dir for a specific folder into its JSON file."""
+    config_path = get_config_path(folder.path)
+    if not config_path: 
+        return
         
-    data = []
-    for rule in prefs.rules:
-        data.append({
+    data = {
+        "target_dir": folder.target_dir,
+        "rules": []
+    }
+    
+    for rule in folder.rules:
+        data["rules"].append({
             "script_file": rule.script_file,
             "handler_type": rule.handler_type,
             "enabled": rule.enabled
@@ -41,36 +37,36 @@ def save_config(context=None):
         with open(config_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=4)
     except Exception as e:
-        print(f"Automaton: Error saving config: {e}")
+        print(f"Automaton: Error saving config for {folder.path}: {e}")
 
-def load_config(context=None):
-    """Reads the shared JSON file and updates the local Blender UI."""
+def load_config(context, folder):
+    """Reads the shared JSON file for a specific folder and updates the local UI."""
     global _is_loading_config
-    if context is None:
-        context = bpy.context
-        
-    prefs = context.preferences.addons.get(__package__)
-    if not prefs: return
-    prefs = prefs.preferences
-    
-    scripts_dir = bpy.path.abspath(prefs.scripts_directory)
-    config_path = get_config_path(scripts_dir)
+    config_path = get_config_path(folder.path)
     
     _is_loading_config = True
-    prefs.rules.clear()
+    folder.rules.clear()
     
     if config_path and os.path.exists(config_path):
         try:
             with open(config_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
                 
-            for item in data:
-                rule = prefs.rules.add()
+            # Handle migration from older versions where the config was just a list
+            if isinstance(data, list):
+                rules_data = data
+                folder.target_dir = ""
+            else:
+                rules_data = data.get("rules", [])
+                folder.target_dir = data.get("target_dir", "")
+                
+            for item in rules_data:
+                rule = folder.rules.add()
                 rule.script_file = item.get("script_file", "NONE")
                 rule.handler_type = item.get("handler_type", "load_post")
                 rule.enabled = item.get("enabled", True)
         except Exception as e:
-            print(f"Automaton: Error loading config: {e}")
+            print(f"Automaton: Error loading config for {folder.path}: {e}")
             
     _is_loading_config = False
 
@@ -82,26 +78,55 @@ def load_config(context=None):
 def trigger_save(self, context):
     """Callback to trigger auto-saving when a user edits a property in the UI"""
     global _is_loading_config
-    if not _is_loading_config:
-        save_config(context)
+    if _is_loading_config:
+        return
+        
+    prefs = context.preferences.addons.get(__package__)
+    if not prefs: 
+        return
+    prefs = prefs.preferences
+    
+    # Check if self is a Folder or a Rule to know which config to save
+    if hasattr(self, "rules"):  # It is an AutomatonFolder
+        save_config(context, self)
+    elif hasattr(self, "script_file"):  # It is an AutomatonRule
+        for folder in prefs.folders:
+            for rule in folder.rules:
+                if rule.as_pointer() == self.as_pointer():
+                    save_config(context, folder)
+                    return
 
-def update_scripts_dir(self, context):
-    """Callback to load rules immediately when the scripts directory is changed"""
-    load_config(context)
+def trigger_load(self, context):
+    """Callback to load rules immediately when a folder path is changed"""
+    global _is_loading_config
+    if _is_loading_config:
+        return
+    if hasattr(self, "rules"): # Ensure self is an AutomatonFolder
+        load_config(context, self)
 
 def get_available_scripts(self, context):
-    """Callback to populate the EnumProperty with scripts from the directory."""
+    """Callback to populate the EnumProperty with scripts from the parent directory."""
     items = [("NONE", "None", "No script selected")]
     try:
         prefs = context.preferences.addons[__package__].preferences
-        scripts_dir = bpy.path.abspath(prefs.scripts_directory)
-        if not scripts_dir or not os.path.isdir(scripts_dir):
-            return items
         
-        py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
-        for f in sorted(py_files):
-            items.append((f, os.path.splitext(f)[0], ""))
-            
+        # Locate the parent folder for this rule
+        parent_folder = None
+        for folder in prefs.folders:
+            for rule in folder.rules:
+                if rule.as_pointer() == self.as_pointer():
+                    parent_folder = folder
+                    break
+            if parent_folder:
+                break
+                
+        if parent_folder and parent_folder.path:
+            scripts_dir = bpy.path.abspath(parent_folder.path)
+            if os.path.isdir(scripts_dir):
+                py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+                for f in sorted(py_files):
+                    items.append((f, os.path.splitext(f)[0], ""))
+                    
         return items
     except Exception:
         return items
@@ -115,14 +140,34 @@ class AutomatonRule(bpy.types.PropertyGroup):
     handler_type: bpy.props.EnumProperty(
         name="Event",
         items=[
-            ('load_post', "On File Load", "Run after loading a blend file"),
-            ('save_pre', "Before Save", "Run before saving"),
-            ('save_post', "After Save", "Run after saving"),
-            ('render_pre', "Before Render", "Run before rendering starts"),
-            ('render_post', "After Render", "Run after rendering finishes"),
+            ('animation_playback_pre', "Before Animation Playback", "Run before starting animation playback"),
+            ('animation_playback_post', "After Animation Playback", "Run after ending animation playback"),
+            ('blend_import_pre', "Before Blend Import", "Run before linking or appending data"),
+            ('blend_import_post', "After Blend Import", "Run after linking or appending data"),
+            ('composite_pre', "Before Composite", "Run before compositing background job"),
+            ('composite_post', "After Composite", "Run after compositing background job"),
+            ('composite_cancel', "On Composite Cancel", "Run on canceling a compositing background job"),
+            ('depsgraph_update_pre', "Before Depsgraph Update", "Run before scene data updates"),
+            ('depsgraph_update_post', "After Depsgraph Update", "Run after scene data updates"),
             ('frame_change_pre', "Before Frame Change", "Run before frame change"),
             ('frame_change_post', "After Frame Change", "Run after frame change"),
-            ('depsgraph_update_post', "After Depsgraph Update", "Run after scene data updates"),
+            ('load_pre', "Before File Load", "Run before loading a new blend file"),
+            ('load_post', "After File Load", "Run after loading a blend file"),
+            ('object_bake_pre', "Before Object Bake", "Run before starting a bake job"),
+            ('object_bake_complete', "After Object Bake", "Run after completing a bake job"),
+            ('object_bake_cancel', "On Object Bake Cancel", "Run on canceling a bake job"),
+            ('redo_pre', "Before Redo", "Run before loading a redo step"),
+            ('redo_post', "After Redo", "Run after loading a redo step"),
+            ('render_init', "On Render Init", "Run on initialization of a render job"),
+            ('render_pre', "Before Render", "Run before rendering starts"),
+            ('render_post', "After Render", "Run after rendering finishes"),
+            ('render_write', "On Render Write", "Run after a render frame is written"),
+            ('render_complete', "On Render Complete", "Run on completion of render job"),
+            ('render_cancel', "On Render Cancel", "Run on canceling a render job"),
+            ('save_pre', "Before Save", "Run before saving"),
+            ('save_post', "After Save", "Run after saving"),
+            ('undo_pre', "Before Undo", "Run before loading an undo step"),
+            ('undo_post', "After Undo", "Run after loading an undo step"),
         ],
         update=trigger_save
     )
@@ -132,6 +177,27 @@ class AutomatonRule(bpy.types.PropertyGroup):
         update=trigger_save
     )
 
+class AutomatonFolder(bpy.types.PropertyGroup):
+    path: bpy.props.StringProperty(
+        name="Scripts Folder",
+        description="Choose the folder containing automation Python scripts",
+        default="",
+        subtype='DIR_PATH',
+        update=trigger_load
+    )
+    target_dir: bpy.props.StringProperty(
+        name="Limit to Dir",
+        description="Optional: Only run this folder's rules if the current blend file is in this directory or subdirectories",
+        subtype='DIR_PATH',
+        default="",
+        update=trigger_save
+    )
+    rules: bpy.props.CollectionProperty(type=AutomatonRule)
+    expanded: bpy.props.BoolProperty(
+        name="Expanded",
+        default=True
+    )
+
 
 # ------------------------------------------------------------------------
 #    Add-on Preferences
@@ -139,49 +205,57 @@ class AutomatonRule(bpy.types.PropertyGroup):
 
 class AutomatonPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
-
-    scripts_directory: bpy.props.StringProperty(
-        name="Scripts Folder",
-        description="Choose the folder containing your automation Python scripts",
-        default="",
-        subtype='DIR_PATH',
-        update=update_scripts_dir
-    )
     
-    rules: bpy.props.CollectionProperty(type=AutomatonRule)
+    folders: bpy.props.CollectionProperty(type=AutomatonFolder)
 
     def draw(self, context):
         layout = self.layout
-        layout.prop(self, "scripts_directory")
         
-        scripts_dir = bpy.path.abspath(self.scripts_directory)
-        
-        if not scripts_dir or not os.path.isdir(scripts_dir):
-            layout.label(text="Set a valid script folder above.", icon='ERROR')
-            return
-
-        layout.separator()
-
-        # -- Automated Triggers Block --
         row = layout.row()
-        row.label(text="Automated Triggers (Shared Config):")
-        row.operator("automaton.reload_config", text="Sync from File", icon='FILE_REFRESH')
+        row.label(text="Automation Environments (Folders):")
+        row.operator("automaton.add_folder", text="Add Environment", icon='ADD')
         
-        box = layout.box()
-        
-        if len(self.rules) == 0:
-            box.label(text="No triggers set.", icon='INFO')
+        if len(self.folders) == 0:
+            layout.label(text="No environments configured. Add one to begin.", icon='INFO')
+            return
             
-        for i, rule in enumerate(self.rules):
+        for i, folder in enumerate(self.folders):
+            box = layout.box()
+            
+            # Header
             row = box.row(align=True)
-            row.prop(rule, "enabled", text="")
-            row.prop(rule, "script_file", text="")
-            row.prop(rule, "handler_type", text="")
+            row.prop(folder, "expanded", icon='TRIA_DOWN' if folder.expanded else 'TRIA_RIGHT', text="", emboss=False)
+            row.prop(folder, "path", text="")
             
-            remove_op = row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
+            remove_op = row.operator(AUTOMATON_OT_remove_folder.bl_idname, text="", icon='X')
             remove_op.index = i
             
-        box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Trigger", icon='ADD')
+            if folder.expanded:
+                inner_box = box.box()
+                scripts_dir = bpy.path.abspath(folder.path)
+                
+                if not scripts_dir or not os.path.isdir(scripts_dir):
+                    inner_box.label(text="Please select a valid folder path above.", icon='ERROR')
+                    continue
+                    
+                inner_box.prop(folder, "target_dir", text="Target Project Dir")
+                inner_box.separator()
+                
+                if len(folder.rules) == 0:
+                    inner_box.label(text="No triggers set.", icon='INFO')
+                    
+                for j, rule in enumerate(folder.rules):
+                    r_row = inner_box.row(align=True)
+                    r_row.prop(rule, "enabled", text="")
+                    r_row.prop(rule, "script_file", text="")
+                    r_row.prop(rule, "handler_type", text="")
+                    
+                    rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
+                    rm_rule_op.folder_index = i
+                    rm_rule_op.rule_index = j
+                    
+                add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Trigger", icon='ADD')
+                add_rule_op.folder_index = i
 
 
 # ------------------------------------------------------------------------
@@ -211,40 +285,58 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AUTOMATON_OT_add_rule(bpy.types.Operator):
-    """Add a new automated trigger rule"""
-    bl_idname = "automaton.add_rule"
-    bl_label = "Add Rule"
+class AUTOMATON_OT_add_folder(bpy.types.Operator):
+    """Add a new script folder environment"""
+    bl_idname = "automaton.add_folder"
+    bl_label = "Add Folder"
     
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
-        prefs.rules.add()
-        save_config(context)
+        prefs.folders.add()
         return {'FINISHED'}
 
 
-class AUTOMATON_OT_remove_rule(bpy.types.Operator):
-    """Remove an automated trigger rule"""
-    bl_idname = "automaton.remove_rule"
-    bl_label = "Remove Rule"
+class AUTOMATON_OT_remove_folder(bpy.types.Operator):
+    """Remove a script folder environment"""
+    bl_idname = "automaton.remove_folder"
+    bl_label = "Remove Folder"
     
     index: bpy.props.IntProperty()
     
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
-        prefs.rules.remove(self.index)
-        save_config(context)
+        prefs.folders.remove(self.index)
         return {'FINISHED'}
 
 
-class AUTOMATON_OT_reload_config(bpy.types.Operator):
-    """Reload the automation rules from the shared config file"""
-    bl_idname = "automaton.reload_config"
-    bl_label = "Reload Config"
+class AUTOMATON_OT_add_rule(bpy.types.Operator):
+    """Add a new automated trigger rule to the folder"""
+    bl_idname = "automaton.add_rule"
+    bl_label = "Add Rule"
+    
+    folder_index: bpy.props.IntProperty()
     
     def execute(self, context):
-        load_config(context)
-        self.report({'INFO'}, "Rules synced from automaton_config.json")
+        prefs = context.preferences.addons[__package__].preferences
+        folder = prefs.folders[self.folder_index]
+        folder.rules.add()
+        save_config(context, folder)
+        return {'FINISHED'}
+
+
+class AUTOMATON_OT_remove_rule(bpy.types.Operator):
+    """Remove an automated trigger rule from the folder"""
+    bl_idname = "automaton.remove_rule"
+    bl_label = "Remove Rule"
+    
+    folder_index: bpy.props.IntProperty()
+    rule_index: bpy.props.IntProperty()
+    
+    def execute(self, context):
+        prefs = context.preferences.addons[__package__].preferences
+        folder = prefs.folders[self.folder_index]
+        folder.rules.remove(self.rule_index)
+        save_config(context, folder)
         return {'FINISHED'}
 
 
@@ -268,27 +360,38 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             return
             
         prefs = prefs.preferences
-        scripts_dir = bpy.path.abspath(prefs.scripts_directory)
         
-        if not scripts_dir or not os.path.isdir(scripts_dir):
-            layout.label(text="Please set a valid script folder in Preferences.", icon='ERROR')
+        if len(prefs.folders) == 0:
+            layout.label(text="No script environments added.", icon='ERROR')
             layout.operator("preferences.addon_show", text="Open Preferences").module = __package__
             return
-
-        py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+            
+        has_valid_scripts = False
         
-        if not py_files:
-            layout.label(text="No python scripts found.")
-            return
+        for folder in prefs.folders:
+            scripts_dir = bpy.path.abspath(folder.path)
+            
+            if not scripts_dir or not os.path.isdir(scripts_dir):
+                continue
 
-        layout.label(text="Available Scripts:")
-        
-        col = layout.column(align=True)
-        for py_file in sorted(py_files):
-            full_path = os.path.join(scripts_dir, py_file)
-            display_name = os.path.splitext(py_file)[0]
-            op = col.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
-            op.filepath = full_path
+            py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+            if not py_files:
+                continue
+                
+            has_valid_scripts = True
+            
+            box = layout.box()
+            box.label(text=os.path.basename(scripts_dir) or scripts_dir, icon='FILE_FOLDER')
+            
+            col = box.column(align=True)
+            for py_file in sorted(py_files):
+                full_path = os.path.join(scripts_dir, py_file)
+                display_name = os.path.splitext(py_file)[0]
+                op = col.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
+                op.filepath = full_path
+
+        if not has_valid_scripts:
+            layout.label(text="No python scripts found in configured folders.")
 
 
 # ------------------------------------------------------------------------
@@ -296,56 +399,95 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
 # ------------------------------------------------------------------------
 
 def run_automated_scripts(handler_name):
-    """Reads directly from the JSON file to execute mapped scripts, ignoring local user prefs."""
+    """Reads directly from the JSON files to execute mapped scripts, ignoring local user prefs."""
     addon_prefs = bpy.context.preferences.addons.get(__package__)
     if not addon_prefs:
         return
         
     prefs = addon_prefs.preferences
-    scripts_dir = bpy.path.abspath(prefs.scripts_directory)
     
-    config_path = get_config_path(scripts_dir)
-    if not config_path or not os.path.exists(config_path):
-        return
+    for folder in prefs.folders:
+        scripts_dir = bpy.path.abspath(folder.path)
+        config_path = get_config_path(scripts_dir)
+        
+        if not config_path or not os.path.exists(config_path):
+            continue
 
-    # Direct JSON Read (Pulls latest shared rules instantly)
-    try:
-        with open(config_path, 'r', encoding='utf-8') as f:
-            rules = json.load(f)
-    except Exception as e:
-        print(f"Automaton: Failed to read shared config {e}")
-        return
-
-    for rule in rules:
-        if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
-            script_name = rule.get('script_file')
-            if not script_name or script_name == 'NONE':
-                continue
+        # Direct JSON Read (Pulls latest shared rules instantly)
+        try:
+            with open(config_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception as e:
+            print(f"Automaton: Failed to read shared config {config_path} | {e}")
+            continue
+            
+        if isinstance(data, list):
+            rules = data
+            target_dir = ""
+        else:
+            rules = data.get("rules", [])
+            target_dir = data.get("target_dir", "")
+            
+        # Check directory filtering if a target directory was provided for this folder
+        if target_dir:
+            if not bpy.data.filepath:
+                continue  # The file is unsaved, so it can't match a target directory
+            
+            # Get absolute paths to ensure accurate comparisons
+            abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
+            abs_target_dir = os.path.normcase(os.path.abspath(bpy.path.abspath(target_dir)))
+            
+            # Append OS separator to the target dir so we don't partially match folder names 
+            # e.g., /project1 wouldn't accidentally match /project10
+            if not abs_target_dir.endswith(os.sep):
+                abs_target_dir += os.sep
                 
-            filepath = os.path.join(scripts_dir, script_name)
-            if os.path.exists(filepath):
-                try:
-                    with open(filepath, 'r', encoding='utf-8') as f:
-                        exec(compile(f.read(), filepath, 'exec'), globals())
-                except Exception as e:
-                    print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
-                    traceback.print_exc()
+            if not abs_blend_path.startswith(abs_target_dir):
+                continue  # Blend file is not within the target directory or its subdirectories
+                
+        # Run triggered scripts from this folder
+        for rule in rules:
+            if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
+                script_name = rule.get('script_file')
+                if not script_name or script_name == 'NONE':
+                    continue
+                    
+                filepath = os.path.join(scripts_dir, script_name)
+                if os.path.exists(filepath):
+                    try:
+                        with open(filepath, 'r', encoding='utf-8') as f:
+                            exec(compile(f.read(), filepath, 'exec'), globals())
+                    except Exception as e:
+                        print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
+                        traceback.print_exc()
 
 # We use generic *args and **kwargs to safely wrap handlers that pass different arguments
 @bpy.app.handlers.persistent
-def handler_load_post(*args, **kwargs): run_automated_scripts('load_post')
+def handler_animation_playback_pre(*args, **kwargs): run_automated_scripts('animation_playback_pre')
 
 @bpy.app.handlers.persistent
-def handler_save_pre(*args, **kwargs): run_automated_scripts('save_pre')
+def handler_animation_playback_post(*args, **kwargs): run_automated_scripts('animation_playback_post')
 
 @bpy.app.handlers.persistent
-def handler_save_post(*args, **kwargs): run_automated_scripts('save_post')
+def handler_blend_import_pre(*args, **kwargs): run_automated_scripts('blend_import_pre')
 
 @bpy.app.handlers.persistent
-def handler_render_pre(*args, **kwargs): run_automated_scripts('render_pre')
+def handler_blend_import_post(*args, **kwargs): run_automated_scripts('blend_import_post')
 
 @bpy.app.handlers.persistent
-def handler_render_post(*args, **kwargs): run_automated_scripts('render_post')
+def handler_composite_pre(*args, **kwargs): run_automated_scripts('composite_pre')
+
+@bpy.app.handlers.persistent
+def handler_composite_post(*args, **kwargs): run_automated_scripts('composite_post')
+
+@bpy.app.handlers.persistent
+def handler_composite_cancel(*args, **kwargs): run_automated_scripts('composite_cancel')
+
+@bpy.app.handlers.persistent
+def handler_depsgraph_update_pre(*args, **kwargs): run_automated_scripts('depsgraph_update_pre')
+
+@bpy.app.handlers.persistent
+def handler_depsgraph_update_post(*args, **kwargs): run_automated_scripts('depsgraph_update_post')
 
 @bpy.app.handlers.persistent
 def handler_frame_change_pre(*args, **kwargs): run_automated_scripts('frame_change_pre')
@@ -354,32 +496,99 @@ def handler_frame_change_pre(*args, **kwargs): run_automated_scripts('frame_chan
 def handler_frame_change_post(*args, **kwargs): run_automated_scripts('frame_change_post')
 
 @bpy.app.handlers.persistent
-def handler_depsgraph_update_post(*args, **kwargs): run_automated_scripts('depsgraph_update_post')
+def handler_load_pre(*args, **kwargs): run_automated_scripts('load_pre')
 
+@bpy.app.handlers.persistent
+def handler_load_post(*args, **kwargs): run_automated_scripts('load_post')
+
+@bpy.app.handlers.persistent
+def handler_object_bake_pre(*args, **kwargs): run_automated_scripts('object_bake_pre')
+
+@bpy.app.handlers.persistent
+def handler_object_bake_complete(*args, **kwargs): run_automated_scripts('object_bake_complete')
+
+@bpy.app.handlers.persistent
+def handler_object_bake_cancel(*args, **kwargs): run_automated_scripts('object_bake_cancel')
+
+@bpy.app.handlers.persistent
+def handler_redo_pre(*args, **kwargs): run_automated_scripts('redo_pre')
+
+@bpy.app.handlers.persistent
+def handler_redo_post(*args, **kwargs): run_automated_scripts('redo_post')
+
+@bpy.app.handlers.persistent
+def handler_render_init(*args, **kwargs): run_automated_scripts('render_init')
+
+@bpy.app.handlers.persistent
+def handler_render_pre(*args, **kwargs): run_automated_scripts('render_pre')
+
+@bpy.app.handlers.persistent
+def handler_render_post(*args, **kwargs): run_automated_scripts('render_post')
+
+@bpy.app.handlers.persistent
+def handler_render_write(*args, **kwargs): run_automated_scripts('render_write')
+
+@bpy.app.handlers.persistent
+def handler_render_complete(*args, **kwargs): run_automated_scripts('render_complete')
+
+@bpy.app.handlers.persistent
+def handler_render_cancel(*args, **kwargs): run_automated_scripts('render_cancel')
+
+@bpy.app.handlers.persistent
+def handler_save_pre(*args, **kwargs): run_automated_scripts('save_pre')
+
+@bpy.app.handlers.persistent
+def handler_save_post(*args, **kwargs): run_automated_scripts('save_post')
+
+@bpy.app.handlers.persistent
+def handler_undo_pre(*args, **kwargs): run_automated_scripts('undo_pre')
+
+@bpy.app.handlers.persistent
+def handler_undo_post(*args, **kwargs): run_automated_scripts('undo_post')
+
+
+# List of all registered handlers to streamline registration and unregistration
+HANDLER_DEFINITIONS = [
+    ('animation_playback_pre', handler_animation_playback_pre),
+    ('animation_playback_post', handler_animation_playback_post),
+    ('blend_import_pre', handler_blend_import_pre),
+    ('blend_import_post', handler_blend_import_post),
+    ('composite_pre', handler_composite_pre),
+    ('composite_post', handler_composite_post),
+    ('composite_cancel', handler_composite_cancel),
+    ('depsgraph_update_pre', handler_depsgraph_update_pre),
+    ('depsgraph_update_post', handler_depsgraph_update_post),
+    ('frame_change_pre', handler_frame_change_pre),
+    ('frame_change_post', handler_frame_change_post),
+    ('load_pre', handler_load_pre),
+    ('load_post', handler_load_post),
+    ('object_bake_pre', handler_object_bake_pre),
+    ('object_bake_complete', handler_object_bake_complete),
+    ('object_bake_cancel', handler_object_bake_cancel),
+    ('redo_pre', handler_redo_pre),
+    ('redo_post', handler_redo_post),
+    ('render_init', handler_render_init),
+    ('render_pre', handler_render_pre),
+    ('render_post', handler_render_post),
+    ('render_write', handler_render_write),
+    ('render_complete', handler_render_complete),
+    ('render_cancel', handler_render_cancel),
+    ('save_pre', handler_save_pre),
+    ('save_post', handler_save_post),
+    ('undo_pre', handler_undo_pre),
+    ('undo_post', handler_undo_post),
+]
 
 def register_handlers():
-    bpy.app.handlers.load_post.append(handler_load_post)
-    bpy.app.handlers.save_pre.append(handler_save_pre)
-    bpy.app.handlers.save_post.append(handler_save_post)
-    bpy.app.handlers.render_pre.append(handler_render_pre)
-    bpy.app.handlers.render_post.append(handler_render_post)
-    bpy.app.handlers.frame_change_pre.append(handler_frame_change_pre)
-    bpy.app.handlers.frame_change_post.append(handler_frame_change_post)
-    bpy.app.handlers.depsgraph_update_post.append(handler_depsgraph_update_post)
+    for name, func in HANDLER_DEFINITIONS:
+        handler_list = getattr(bpy.app.handlers, name, None)
+        if handler_list is not None:
+            handler_list.append(func)
 
 def unregister_handlers():
-    handlers_map = [
-        (bpy.app.handlers.load_post, handler_load_post),
-        (bpy.app.handlers.save_pre, handler_save_pre),
-        (bpy.app.handlers.save_post, handler_save_post),
-        (bpy.app.handlers.render_pre, handler_render_pre),
-        (bpy.app.handlers.render_post, handler_render_post),
-        (bpy.app.handlers.frame_change_pre, handler_frame_change_pre),
-        (bpy.app.handlers.frame_change_post, handler_frame_change_post),
-        (bpy.app.handlers.depsgraph_update_post, handler_depsgraph_update_post),
-    ]
-    for handler_list, func in handlers_map:
-        if func in handler_list:
+    for name, func in HANDLER_DEFINITIONS:
+        handler_list = getattr(bpy.app.handlers, name, None)
+        if handler_list is not None and func in handler_list:
             handler_list.remove(func)
 
 
@@ -389,11 +598,13 @@ def unregister_handlers():
 
 classes = (
     AutomatonRule,
+    AutomatonFolder,
     AutomatonPreferences,
     AUTOMATON_OT_run_script,
+    AUTOMATON_OT_add_folder,
+    AUTOMATON_OT_remove_folder,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
-    AUTOMATON_OT_reload_config,
     AUTOMATON_PT_main_panel,
 )
 
