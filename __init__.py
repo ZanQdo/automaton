@@ -224,7 +224,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
 
 class AutomatonFolder(bpy.types.PropertyGroup):
     project_root: bpy.props.StringProperty(
-        name="Project Root",
+        name="Project Root Directory",
         description="Choose the main root directory of your project",
         default="",
         subtype='DIR_PATH',
@@ -256,11 +256,11 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         layout = self.layout
         
         row = layout.row()
-        row.label(text="Automation Environments (Folders):")
-        row.operator("automaton.add_folder", text="Add Environment", icon='ADD')
+        row.label(text="Automation Projects:")
+        row.operator("automaton.add_folder", text="Add Project", icon='ADD')
         
         if len(self.folders) == 0:
-            layout.label(text="No environments configured. Add one to begin.", icon='INFO')
+            layout.label(text="No projects configured. Add one to begin.", icon='INFO')
             return
             
         for i, folder in enumerate(self.folders):
@@ -333,9 +333,9 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
 
 
 class AUTOMATON_OT_add_folder(bpy.types.Operator):
-    """Add a new script folder environment"""
+    """Add a new project"""
     bl_idname = "automaton.add_folder"
-    bl_label = "Add Folder"
+    bl_label = "Add Project"
     
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
@@ -344,9 +344,9 @@ class AUTOMATON_OT_add_folder(bpy.types.Operator):
 
 
 class AUTOMATON_OT_remove_folder(bpy.types.Operator):
-    """Remove a script folder environment"""
+    """Remove a project"""
     bl_idname = "automaton.remove_folder"
-    bl_label = "Remove Folder"
+    bl_label = "Remove Project"
     
     index: bpy.props.IntProperty()
     
@@ -409,7 +409,7 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
         prefs = prefs.preferences
         
         if len(prefs.folders) == 0:
-            layout.label(text="No script environments added.", icon='ERROR')
+            layout.label(text="No projects added.", icon='ERROR')
             layout.operator("preferences.addon_show", text="Open Preferences").module = __package__
             return
             
