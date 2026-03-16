@@ -439,8 +439,9 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 
                 path_row = inner_box.row(align=True)
                 path_row.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
-                pick_op = path_row.operator("automaton.pick_scripts_path", icon='FILE_FOLDER', text="")
+                pick_op = path_row.operator("automaton.pick_path", icon='FILE_FOLDER', text="")
                 pick_op.folder_index = i
+                pick_op.subpath_index = -1
                 
                 scripts_dir = get_scripts_dir(folder)
                 
@@ -480,6 +481,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     sp_row.prop(sp, "expanded", icon='TRIA_DOWN' if sp.expanded else 'TRIA_RIGHT', text="", emboss=False)
                     sp_row.prop(sp, "rel_path", text="")
                     
+                    pick_sp_op = sp_row.operator(AUTOMATON_OT_pick_path.bl_idname, icon='FILE_FOLDER', text="")
+                    pick_sp_op.folder_index = i
+                    pick_sp_op.subpath_index = k
+                    
                     rm_sp_op = sp_row.operator(AUTOMATON_OT_remove_subpath.bl_idname, text="", icon='X')
                     rm_sp_op.folder_index = i
                     rm_sp_op.subpath_index = k
@@ -493,7 +498,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                             r_row.prop(rule, "script_file", text="")
                             r_row.prop(rule, "handler_type", text="")
                             
-                            rm_rule_op = sp_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
+                            rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
                             rm_rule_op.folder_index = i
                             rm_rule_op.subpath_index = k
                             rm_rule_op.rule_index = j
@@ -656,22 +661,34 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AUTOMATON_OT_pick_scripts_path(bpy.types.Operator):
-    """Select the scripts folder using the file browser"""
-    bl_idname = "automaton.pick_scripts_path"
-    bl_label = "Pick Scripts Folder"
+class AUTOMATON_OT_pick_path(bpy.types.Operator):
+    """Select a folder using the file browser and save it as a relative path"""
+    bl_idname = "automaton.pick_path"
+    bl_label = "Pick Folder"
     
     directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
     folder_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    subpath_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     
     def invoke(self, context, event):
         prefs = context.preferences.addons[__package__].preferences
         folder = prefs.folders[self.folder_index]
         
-        current_dir = get_scripts_dir(folder)
-        if not current_dir or not os.path.exists(current_dir):
-            current_dir = bpy.path.abspath(folder.project_root) if folder.project_root else "//"
-            
+        current_dir = bpy.path.abspath(folder.project_root) if folder.project_root else "//"
+        
+        if self.subpath_index == -1:
+            # We are picking a scripts sub-path
+            target_dir = get_scripts_dir(folder)
+            if target_dir and os.path.exists(target_dir):
+                current_dir = target_dir
+        else:
+            # We are picking a subpath
+            sp = folder.subpaths[self.subpath_index]
+            if current_dir and sp.rel_path:
+                combined = os.path.normpath(os.path.join(current_dir, sp.rel_path))
+                if os.path.isdir(combined):
+                    current_dir = combined
+                    
         if current_dir and not current_dir.endswith(os.sep):
             current_dir += os.sep
             
@@ -691,11 +708,16 @@ class AUTOMATON_OT_pick_scripts_path(bpy.types.Operator):
                 rel = rel.replace('\\', '/')
                 if rel == ".":
                     rel = ""
-                folder.scripts_rel_path = rel
+                result_path = rel
             except ValueError:
-                folder.scripts_rel_path = self.directory
+                result_path = self.directory
         else:
-            folder.scripts_rel_path = self.directory
+            result_path = self.directory
+            
+        if self.subpath_index == -1:
+            folder.scripts_rel_path = result_path
+        else:
+            folder.subpaths[self.subpath_index].rel_path = result_path
             
         return {'FINISHED'}
 
@@ -1080,7 +1102,7 @@ classes = (
     AUTOMATON_OT_remove_subpath,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
-    AUTOMATON_OT_pick_scripts_path,
+    AUTOMATON_OT_pick_path,
     AUTOMATON_PT_main_panel,
 )
 
