@@ -75,14 +75,23 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
             sp_data = {
                 "rel_path": sp.rel_path,
                 "rules": [],
-                "disabled_project_rules": [d.rule_id for d in sp.disabled_project_rules]
+                "inherited_overrides": []
             }
+            # Save custom subpath rules
             for rule in sp.rules:
                 sp_data["rules"].append({
                     "script_file": rule.script_file,
                     "handler_type": rule.handler_type,
                     "enabled": rule.enabled
                 })
+            # Save inherited rule overrides (only if disabled)
+            for inh in sp.inherited_rules:
+                if not inh.enabled:
+                    sp_data["inherited_overrides"].append({
+                        "script_file": inh.script_file,
+                        "handler_type": inh.handler_type,
+                        "enabled": False
+                    })
             data["subpaths"].append(sp_data)
         
     try:
@@ -117,15 +126,20 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                         sp = folder_obj.subpaths.add()
                         sp.rel_path = sp_data.get("rel_path", "")
                         
+                        # Load custom rules
                         for rule_item in sp_data.get("rules", []):
                             r = sp.rules.add()
                             r.script_file = rule_item.get("script_file", "NONE")
                             r.handler_type = rule_item.get("handler_type", "load_post")
                             r.enabled = rule_item.get("enabled", True)
-                            
-                        for disabled_id in sp_data.get("disabled_project_rules", []):
-                            d = sp.disabled_project_rules.add()
-                            d.rule_id = disabled_id
+                        
+                        # Load inherited overrides
+                        # We store them temporarily in 'disabled_project_rules' string format for the sync logic
+                        sp.disabled_project_rules.clear()
+                        for over_item in sp_data.get("inherited_overrides", []):
+                            if not over_item.get("enabled", True):
+                                d = sp.disabled_project_rules.add()
+                                d.rule_id = f"{over_item.get('script_file')}:{over_item.get('handler_type')}"
                             
             for item in rules_data:
                 rule = rules_collection.add()
@@ -175,7 +189,7 @@ def trigger_save(self, context):
                 if sp.as_pointer() == self.as_pointer():
                     save_config(context, folder)
                     return
-    elif hasattr(self, "script_file"):  # It is an AutomatonRule
+    elif hasattr(self, "script_file") or hasattr(self, "is_inherited"):  # It is an AutomatonRule or InheritedRule
         # Check global rules
         for rule in prefs.general_rules:
             if rule.as_pointer() == self.as_pointer():
@@ -190,6 +204,10 @@ def trigger_save(self, context):
             # Check subpath rules
             for sp in folder.subpaths:
                 for rule in sp.rules:
+                    if rule.as_pointer() == self.as_pointer():
+                        save_config(context, folder)
+                        return
+                for rule in sp.inherited_rules:
                     if rule.as_pointer() == self.as_pointer():
                         save_config(context, folder)
                         return
@@ -320,9 +338,16 @@ class AutomatonRule(bpy.types.PropertyGroup):
         update=trigger_save
     )
 
+class AutomatonInheritedRule(bpy.types.PropertyGroup):
+    """A read-only representation of a project rule inherited by a subpath, with a toggle for overriding."""
+    script_file: bpy.props.StringProperty()
+    handler_type: bpy.props.StringProperty()
+    enabled: bpy.props.BoolProperty(name="Enabled", default=True, update=trigger_save)
+    is_inherited: bpy.props.BoolProperty(default=True)
+
 class AutomatonDisabledRule(bpy.types.PropertyGroup):
-    """Tracks project-level rules that have been disabled in a specific subpath."""
-    rule_id: bpy.props.StringProperty() # Format: "script_file:handler_type"
+    """Temporary storage for IDs of project rules that are disabled in a subpath."""
+    rule_id: bpy.props.StringProperty()
 
 class AutomatonSubpath(bpy.types.PropertyGroup):
     rel_path: bpy.props.StringProperty(
@@ -332,6 +357,8 @@ class AutomatonSubpath(bpy.types.PropertyGroup):
         update=trigger_save
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
+    inherited_rules: bpy.props.CollectionProperty(type=AutomatonInheritedRule)
+    # Temporary list to keep track of loaded disabled rules until UI syncs inherited_rules
     disabled_project_rules: bpy.props.CollectionProperty(type=AutomatonDisabledRule)
     expanded: bpy.props.BoolProperty(
         name="Expanded",
@@ -505,30 +532,39 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     rm_sp_op.subpath_index = k
                     
                     if sp.expanded:
-                        # Display Inherited Project Rules first
+                        # Display Inherited Project Rules
                         if len(folder.rules) > 0:
                             sp_box.label(text="Inherited Project Triggers:", icon='LIBRARY_DATA_DIRECT')
-                            for rule in folder.rules:
-                                rule_id = f"{rule.script_file}:{rule.handler_type}"
-                                is_disabled = any(d.rule_id == rule_id for d in sp.disabled_project_rules)
-                                
+                            
+                            # Sync the inherited rules collection if lengths don't match
+                            # This ensures we have a physical property to draw the checkbox for
+                            if len(sp.inherited_rules) != len(folder.rules):
+                                current_disabled = [d.rule_id for d in sp.disabled_project_rules]
+                                sp.inherited_rules.clear()
+                                for rule in folder.rules:
+                                    inh = sp.inherited_rules.add()
+                                    inh.script_file = rule.script_file
+                                    inh.handler_type = rule.handler_type
+                                    # If it was in the disabled list, set enabled to False
+                                    rule_id = f"{rule.script_file}:{rule.handler_type}"
+                                    if rule_id in current_disabled:
+                                        inh.enabled = False
+                                sp.disabled_project_rules.clear() # List no longer needed after sync
+
+                            for inh_rule in sp.inherited_rules:
                                 r_row = sp_box.row(align=True)
-                                icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
-                                op = r_row.operator(AUTOMATON_OT_toggle_subpath_override.bl_idname, text="", icon=icon, emboss=False)
-                                op.folder_index = i
-                                op.subpath_index = k
-                                op.rule_id = rule_id
+                                r_row.prop(inh_rule, "enabled", text="")
                                 
-                                script_name = rule.script_file
-                                handler_name = rule.handler_type
+                                handler_label = inh_rule.handler_type
                                 try:
-                                    handler_name = rule.bl_rna.properties['handler_type'].enum_items[rule.handler_type].name
-                                except KeyError:
-                                    pass
-                                    
+                                    # Try to get the enum display name
+                                    handler_label = AutomatonRule.bl_rna.properties['handler_type'].enum_items[inh_rule.handler_type].name
+                                except: pass
+                                
                                 info_row = r_row.row(align=True)
                                 info_row.enabled = False
-                                info_row.label(text=f"{script_name} - {handler_name}")
+                                script_display = os.path.splitext(inh_rule.script_file)[0]
+                                info_row.label(text=f"{script_display} - {handler_label}")
                                 
                         sp_box.separator()
                         sp_box.label(text="Additional Subpath Triggers:", icon='PLUS')
@@ -725,9 +761,9 @@ class AUTOMATON_OT_toggle_subpath_override(bpy.types.Operator):
                 break
                 
         if idx_to_remove >= 0:
-            sp.disabled_project_rules.remove(idx_to_remove) # Enable it by removing from disabled list
+            sp.disabled_project_rules.remove(idx_to_remove)
         else:
-            d = sp.disabled_project_rules.add() # Disable it by adding to the disabled list
+            d = sp.disabled_project_rules.add()
             d.rule_id = self.rule_id
             
         save_config(context, folder)
@@ -878,7 +914,6 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                 
             scripts_dir = get_scripts_dir(folder)
             if scripts_dir and os.path.isdir(scripts_dir):
-                # Check for deeper subpath rules that should override/append the root rules
                 active_rules = []
                 best_sp_match_len = -1
                 best_sp = None
@@ -893,7 +928,12 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                             best_sp = sp
                             
                 if best_sp:
-                    disabled_ids = [d.rule_id for d in best_sp.disabled_project_rules]
+                    # Logic to sync inherited rules in the background if they exist but don't match
+                    # (Usually handled in draw, but for run-script we check enabled states)
+                    disabled_ids = [f"{r.script_file}:{r.handler_type}" for r in best_sp.inherited_rules if not r.enabled]
+                    # Also check the temporary disabled list just in case UI hasn't synced yet
+                    disabled_ids.extend([d.rule_id for d in best_sp.disabled_project_rules])
+                    
                     for r in folder.rules:
                         r_id = f"{r.script_file}:{r.handler_type}"
                         if r_id not in disabled_ids:
@@ -963,7 +1003,7 @@ def run_automated_scripts(handler_name):
             continue
             
         if not abs_blend_path:
-            continue # Unsaved file cannot match a project directory
+            continue
             
         abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
         if not abs_project_root.endswith(os.sep):
@@ -986,7 +1026,6 @@ def run_automated_scripts(handler_name):
                     best_sp_match_len = -1
                     best_sp_data = None
                     
-                    # Evaluate Subpaths to override/append the root project triggers
                     for sp in subpaths:
                         rel = sp.get("rel_path", "")
                         if not rel: continue
@@ -1000,7 +1039,10 @@ def run_automated_scripts(handler_name):
                                 
                     rules_to_run = []
                     if best_sp_data is not None:
-                        disabled_ids = best_sp_data.get("disabled_project_rules", [])
+                        # Fetch disabled state from the subpath JSON data
+                        disabled_items = best_sp_data.get("inherited_overrides", [])
+                        disabled_ids = [f"{d.get('script_file')}:{d.get('handler_type')}" for d in disabled_items if not d.get('enabled', True)]
+                        
                         for r in root_rules:
                             r_id = f"{r.get('script_file')}:{r.get('handler_type')}"
                             if r_id not in disabled_ids:
@@ -1182,6 +1224,7 @@ def sync_ui_with_configs():
 
 classes = (
     AutomatonRule,
+    AutomatonInheritedRule,
     AutomatonDisabledRule,
     AutomatonSubpath,
     AutomatonFolder,
