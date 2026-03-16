@@ -129,33 +129,27 @@ def trigger_load(self, context):
         load_config(context, self)
 
 def auto_detect_scripts_path(self, context):
-    """Callback when project_root changes. Attempts to auto-locate scripts."""
+    """Callback when project_root changes. Sets scripts path based on Kitsu match."""
     global _is_loading_config
     if _is_loading_config:
         return
         
     if self.project_root:
-        abs_root = bpy.path.abspath(self.project_root)
+        kitsu_root = get_kitsu_project_root(context)
+        is_kitsu = False
         
-        # Priority list of relative paths to check
-        typical_paths = [
-            "svn/tools/automaton",
-            "tools/automaton",
-            "pipeline/automaton",
-            "scripts/automaton"
-        ]
-        
-        found = False
-        for rel_path in typical_paths:
-            check_path = os.path.join(abs_root, os.path.normpath(rel_path))
-            if os.path.isdir(check_path):
-                self.scripts_rel_path = rel_path
-                found = True
-                break
+        if kitsu_root:
+            try:
+                abs_current = os.path.normcase(os.path.abspath(bpy.path.abspath(self.project_root)))
+                abs_kitsu = os.path.normcase(os.path.abspath(bpy.path.abspath(kitsu_root)))
+                is_kitsu = (abs_current == abs_kitsu)
+            except Exception:
+                pass
                 
-        # Fallback to the requested default if nothing is found and it's currently empty
-        if not found and not self.scripts_rel_path:
+        if is_kitsu:
             self.scripts_rel_path = "svn/tools/automaton"
+        else:
+            self.scripts_rel_path = "automaton"
             
     trigger_load(self, context)
 
@@ -243,7 +237,7 @@ class AutomatonFolder(bpy.types.PropertyGroup):
     scripts_rel_path: bpy.props.StringProperty(
         name="Scripts Sub-path",
         description="Relative path from project root to the scripts folder",
-        default="svn/tools/automaton",
+        default="automaton",
         update=trigger_load
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
