@@ -449,8 +449,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     toggle_op.rule_index = j
                     toggle_op.is_inherited = False
                     
-                    r_row.prop(rule, "script_file", text="")
-                    r_row.prop(rule, "handler_type", text="")
+                    prop_row = r_row.row(align=True)
+                    prop_row.enabled = rule.enabled
+                    prop_row.prop(rule, "script_file", text="")
+                    prop_row.prop(rule, "handler_type", text="")
                     
                     rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
                     rm_rule_op.folder_index = -1
@@ -516,8 +518,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     toggle_op.rule_index = j
                     toggle_op.is_inherited = False
                     
-                    r_row.prop(rule, "script_file", text="")
-                    r_row.prop(rule, "handler_type", text="")
+                    prop_row = r_row.row(align=True)
+                    prop_row.enabled = rule.enabled
+                    prop_row.prop(rule, "script_file", text="")
+                    prop_row.prop(rule, "handler_type", text="")
                     
                     rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
                     rm_rule_op.folder_index = i
@@ -601,8 +605,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                             toggle_op.rule_index = j
                             toggle_op.is_inherited = False
                             
-                            r_row.prop(rule, "script_file", text="")
-                            r_row.prop(rule, "handler_type", text="")
+                            prop_row = r_row.row(align=True)
+                            prop_row.enabled = rule.enabled
+                            prop_row.prop(rule, "script_file", text="")
+                            prop_row.prop(rule, "handler_type", text="")
                             
                             rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
                             rm_rule_op.folder_index = i
