@@ -383,7 +383,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         box = layout.box()
         row = box.row(align=True)
         row.prop(self, "general_expanded", icon='TRIA_DOWN' if self.general_expanded else 'TRIA_RIGHT', text="", emboss=False)
-        row.label(text="Global Configuration (No Project Match)")
+        row.label(text="Global Configuration")
         
         if self.general_expanded:
             inner_box = box.box()
