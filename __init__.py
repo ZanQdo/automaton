@@ -454,7 +454,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 inner_box.separator()
                 
                 # --- ROOT TRIGGERS ---
-                inner_box.label(text="Project Triggers (Root Fallback):")
+                inner_box.label(text="Project Triggers:")
                 inner_box.label(text="Default scripts to run for this project. Can be overridden by Subpaths.", icon='INFO')
                 if len(folder.rules) == 0:
                     inner_box.label(text="No root triggers set.", icon='INFO')
