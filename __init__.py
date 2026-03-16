@@ -11,10 +11,13 @@ _is_loading_config = False
 
 def get_scripts_dir(folder):
     """Resolves the absolute path to the scripts directory based on root and relative path."""
-    if not folder.project_root or not folder.scripts_rel_path:
+    if not folder.project_root:
         return ""
     root = bpy.path.abspath(folder.project_root)
     
+    if not folder.scripts_rel_path:
+        return os.path.normpath(root)
+        
     # Strip leading '//' if Blender's file browser inserted it
     raw_rel = folder.scripts_rel_path
     if raw_rel.startswith('//'):
@@ -244,7 +247,6 @@ class AutomatonFolder(bpy.types.PropertyGroup):
         name="Scripts Sub-path",
         description="Relative path from project root to the scripts folder",
         default="automaton",
-        subtype='DIR_PATH',
         update=trigger_load
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
@@ -289,7 +291,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 inner_box = box.box()
                 
                 # Relative Scripts Path Editor
-                inner_box.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
+                path_row = inner_box.row(align=True)
+                path_row.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
+                pick_op = path_row.operator("automaton.pick_scripts_path", icon='FILE_FOLDER', text="")
+                pick_op.folder_index = i
                 
                 scripts_dir = get_scripts_dir(folder)
                 
@@ -417,6 +422,58 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
         folder = prefs.folders[self.folder_index]
         folder.rules.remove(self.rule_index)
         save_config(context, folder)
+        return {'FINISHED'}
+
+
+class AUTOMATON_OT_pick_scripts_path(bpy.types.Operator):
+    """Select the scripts folder using the file browser"""
+    bl_idname = "automaton.pick_scripts_path"
+    bl_label = "Pick Scripts Folder"
+    
+    directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
+    folder_index: bpy.props.IntProperty(options={'SKIP_SAVE'})
+    
+    def invoke(self, context, event):
+        prefs = context.preferences.addons[__package__].preferences
+        folder = prefs.folders[self.folder_index]
+        
+        # Start file browser at current absolute path, or project root
+        current_dir = get_scripts_dir(folder)
+        if not current_dir or not os.path.exists(current_dir):
+            current_dir = bpy.path.abspath(folder.project_root) if folder.project_root else "//"
+            
+        # Ensure trailing slash to open INSIDE the folder in Blender's browser
+        if current_dir and not current_dir.endswith(os.sep):
+            current_dir += os.sep
+            
+        self.directory = current_dir
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+        
+    def execute(self, context):
+        prefs = context.preferences.addons[__package__].preferences
+        folder = prefs.folders[self.folder_index]
+        
+        if folder.project_root:
+            try:
+                abs_root = os.path.abspath(bpy.path.abspath(folder.project_root))
+                abs_dir = os.path.abspath(bpy.path.abspath(self.directory))
+                
+                # Calculate relative path
+                rel = os.path.relpath(abs_dir, abs_root)
+                rel = rel.replace('\\', '/')
+                
+                # If they picked the root folder itself
+                if rel == ".":
+                    rel = ""
+                    
+                folder.scripts_rel_path = rel
+            except ValueError:
+                # Fallback if folders are on entirely different drives (Windows)
+                folder.scripts_rel_path = self.directory
+        else:
+            folder.scripts_rel_path = self.directory
+            
         return {'FINISHED'}
 
 
@@ -732,6 +789,7 @@ classes = (
     AUTOMATON_OT_remove_folder,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
+    AUTOMATON_OT_pick_scripts_path,
     AUTOMATON_PT_main_panel,
 )
 
