@@ -74,7 +74,8 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
         for sp in subpaths:
             sp_data = {
                 "rel_path": sp.rel_path,
-                "rules": []
+                "rules": [],
+                "disabled_project_rules": [d.rule_id for d in sp.disabled_project_rules]
             }
             for rule in sp.rules:
                 sp_data["rules"].append({
@@ -115,11 +116,16 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                     for sp_data in data["subpaths"]:
                         sp = folder_obj.subpaths.add()
                         sp.rel_path = sp_data.get("rel_path", "")
+                        
                         for rule_item in sp_data.get("rules", []):
                             r = sp.rules.add()
                             r.script_file = rule_item.get("script_file", "NONE")
                             r.handler_type = rule_item.get("handler_type", "load_post")
                             r.enabled = rule_item.get("enabled", True)
+                            
+                        for disabled_id in sp_data.get("disabled_project_rules", []):
+                            d = sp.disabled_project_rules.add()
+                            d.rule_id = disabled_id
                             
             for item in rules_data:
                 rule = rules_collection.add()
@@ -314,6 +320,10 @@ class AutomatonRule(bpy.types.PropertyGroup):
         update=trigger_save
     )
 
+class AutomatonDisabledRule(bpy.types.PropertyGroup):
+    """Tracks project-level rules that have been disabled in a specific subpath."""
+    rule_id: bpy.props.StringProperty() # Format: "script_file:handler_type"
+
 class AutomatonSubpath(bpy.types.PropertyGroup):
     rel_path: bpy.props.StringProperty(
         name="Relative Subpath",
@@ -322,6 +332,7 @@ class AutomatonSubpath(bpy.types.PropertyGroup):
         update=trigger_save
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
+    disabled_project_rules: bpy.props.CollectionProperty(type=AutomatonDisabledRule)
     expanded: bpy.props.BoolProperty(
         name="Expanded",
         default=True
@@ -455,7 +466,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 
                 # --- ROOT TRIGGERS ---
                 inner_box.label(text="Project Triggers:")
-                inner_box.label(text="Default scripts to run for this project. Can be overridden by Subpaths.", icon='INFO')
+                inner_box.label(text="Default scripts to run for this project. They are inherited by Subpaths.", icon='INFO')
                 if len(folder.rules) == 0:
                     inner_box.label(text="No root triggers set.", icon='INFO')
                     
@@ -477,7 +488,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 # --- SUBPATHS ---
                 inner_box.separator()
                 inner_box.label(text="Subpath Triggers:")
-                inner_box.label(text="Define different scripts to run if the file is inside a specific sub-folder.", icon='INFO')
+                inner_box.label(text="Triggers defined here append to the project rules. Inherited rules can be disabled.", icon='INFO')
                 
                 for k, sp in enumerate(folder.subpaths):
                     sp_box = inner_box.box()
@@ -494,8 +505,36 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     rm_sp_op.subpath_index = k
                     
                     if sp.expanded:
+                        # Display Inherited Project Rules first
+                        if len(folder.rules) > 0:
+                            sp_box.label(text="Inherited Project Triggers:", icon='LIBRARY_DATA_DIRECT')
+                            for rule in folder.rules:
+                                rule_id = f"{rule.script_file}:{rule.handler_type}"
+                                is_disabled = any(d.rule_id == rule_id for d in sp.disabled_project_rules)
+                                
+                                r_row = sp_box.row(align=True)
+                                icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
+                                op = r_row.operator(AUTOMATON_OT_toggle_subpath_override.bl_idname, text="", icon=icon, emboss=False)
+                                op.folder_index = i
+                                op.subpath_index = k
+                                op.rule_id = rule_id
+                                
+                                script_name = rule.script_file
+                                handler_name = rule.handler_type
+                                try:
+                                    handler_name = rule.bl_rna.properties['handler_type'].enum_items[rule.handler_type].name
+                                except KeyError:
+                                    pass
+                                    
+                                info_row = r_row.row(align=True)
+                                info_row.enabled = False
+                                info_row.label(text=f"{script_name} - {handler_name}")
+                                
+                        sp_box.separator()
+                        sp_box.label(text="Additional Subpath Triggers:", icon='PLUS')
+                        
                         if len(sp.rules) == 0:
-                            sp_box.label(text="No triggers set.", icon='INFO')
+                            sp_box.label(text="No additional triggers set.", icon='INFO')
                         for j, rule in enumerate(sp.rules):
                             r_row = sp_box.row(align=True)
                             r_row.prop(rule, "enabled", text="")
@@ -588,7 +627,7 @@ class AUTOMATON_OT_remove_folder(bpy.types.Operator):
 
 
 class AUTOMATON_OT_add_subpath(bpy.types.Operator):
-    """Add a new subpath trigger to the project"""
+    """Add a new subpath to the project"""
     bl_idname = "automaton.add_subpath"
     bl_label = "Add Subpath"
     
@@ -603,7 +642,7 @@ class AUTOMATON_OT_add_subpath(bpy.types.Operator):
 
 
 class AUTOMATON_OT_remove_subpath(bpy.types.Operator):
-    """Remove a subpath trigger from the project"""
+    """Remove a subpath from the project"""
     bl_idname = "automaton.remove_subpath"
     bl_label = "Remove Subpath"
     
@@ -662,6 +701,36 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
             else:
                 folder.subpaths[self.subpath_index].rules.remove(self.rule_index)
             save_config(context, folder)
+        return {'FINISHED'}
+
+
+class AUTOMATON_OT_toggle_subpath_override(bpy.types.Operator):
+    """Toggle the active state of an inherited project rule for this specific subpath"""
+    bl_idname = "automaton.toggle_subpath_override"
+    bl_label = "Toggle Project Rule"
+    
+    folder_index: bpy.props.IntProperty()
+    subpath_index: bpy.props.IntProperty()
+    rule_id: bpy.props.StringProperty()
+    
+    def execute(self, context):
+        prefs = context.preferences.addons[__package__].preferences
+        folder = prefs.folders[self.folder_index]
+        sp = folder.subpaths[self.subpath_index]
+        
+        idx_to_remove = -1
+        for i, d in enumerate(sp.disabled_project_rules):
+            if d.rule_id == self.rule_id:
+                idx_to_remove = i
+                break
+                
+        if idx_to_remove >= 0:
+            sp.disabled_project_rules.remove(idx_to_remove) # Enable it by removing from disabled list
+        else:
+            d = sp.disabled_project_rules.add() # Disable it by adding to the disabled list
+            d.rule_id = self.rule_id
+            
+        save_config(context, folder)
         return {'FINISHED'}
 
 
@@ -758,12 +827,12 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             op.filepath = full_path
             
             # Look up active triggers
-            active_triggers = [r for r in rules if r.script_file == py_file and r.enabled]
+            active_triggers = [r for r in rules if r.script_file == py_file and getattr(r, 'enabled', True)]
             if active_triggers:
                 for r in active_triggers:
                     try:
                         trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
-                    except KeyError:
+                    except (KeyError, AttributeError):
                         trigger_name = r.handler_type
                         
                     trigger_row = script_box.row()
@@ -809,9 +878,10 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                 
             scripts_dir = get_scripts_dir(folder)
             if scripts_dir and os.path.isdir(scripts_dir):
-                # Check for deeper subpath rules that should override the root rules
+                # Check for deeper subpath rules that should override/append the root rules
                 active_rules = []
                 best_sp_match_len = -1
+                best_sp = None
                 
                 for sp in folder.subpaths:
                     if not sp.rel_path: continue
@@ -820,10 +890,18 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                     if abs_blend_path.startswith(abs_sp):
                         if len(abs_sp) > best_sp_match_len:
                             best_sp_match_len = len(abs_sp)
-                            active_rules = sp.rules
+                            best_sp = sp
                             
-                if best_sp_match_len == -1:
-                    active_rules = folder.rules
+                if best_sp:
+                    disabled_ids = [d.rule_id for d in best_sp.disabled_project_rules]
+                    for r in folder.rules:
+                        r_id = f"{r.script_file}:{r.handler_type}"
+                        if r_id not in disabled_ids:
+                            active_rules.append(r)
+                    for r in best_sp.rules:
+                        active_rules.append(r)
+                else:
+                    active_rules = [r for r in folder.rules]
                 
                 title = folder.name if folder.name else (os.path.basename(scripts_dir) or scripts_dir)
                 if self.draw_scripts_box(layout, scripts_dir, active_rules, title):
@@ -902,13 +980,13 @@ def run_automated_scripts(handler_name):
                             data = json.load(f)
                     except: continue
                     
-                    rules_to_run = data if isinstance(data, list) else data.get("rules", [])
+                    root_rules = data if isinstance(data, list) else data.get("rules", [])
                     subpaths = [] if isinstance(data, list) else data.get("subpaths", [])
                     
                     best_sp_match_len = -1
-                    best_sp_rules = None
+                    best_sp_data = None
                     
-                    # Evaluate Subpaths to override the root project triggers
+                    # Evaluate Subpaths to override/append the root project triggers
                     for sp in subpaths:
                         rel = sp.get("rel_path", "")
                         if not rel: continue
@@ -918,10 +996,18 @@ def run_automated_scripts(handler_name):
                         if abs_blend_path.startswith(abs_sp):
                             if len(abs_sp) > best_sp_match_len:
                                 best_sp_match_len = len(abs_sp)
-                                best_sp_rules = sp.get("rules", [])
+                                best_sp_data = sp
                                 
-                    if best_sp_rules is not None:
-                        rules_to_run = best_sp_rules
+                    rules_to_run = []
+                    if best_sp_data is not None:
+                        disabled_ids = best_sp_data.get("disabled_project_rules", [])
+                        for r in root_rules:
+                            r_id = f"{r.get('script_file')}:{r.get('handler_type')}"
+                            if r_id not in disabled_ids:
+                                rules_to_run.append(r)
+                        rules_to_run.extend(best_sp_data.get("rules", []))
+                    else:
+                        rules_to_run = root_rules
                         
                     execute_triggers(scripts_dir, handler_name, rules_to_run)
             
@@ -1096,6 +1182,7 @@ def sync_ui_with_configs():
 
 classes = (
     AutomatonRule,
+    AutomatonDisabledRule,
     AutomatonSubpath,
     AutomatonFolder,
     AutomatonPreferences,
@@ -1106,6 +1193,7 @@ classes = (
     AUTOMATON_OT_remove_subpath,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
+    AUTOMATON_OT_toggle_subpath_override,
     AUTOMATON_OT_pick_path,
     AUTOMATON_PT_main_panel,
 )
