@@ -283,6 +283,30 @@ def trigger_load_general(self, context):
         return
     load_general_config(context, self)
 
+def defer_panel_update():
+    prefs = bpy.context.preferences.addons.get(__package__)
+    if not prefs: return None
+    prefs = prefs.preferences
+    
+    try: bpy.utils.unregister_class(AUTOMATON_PT_view3d_panel)
+    except: pass
+    try: bpy.utils.unregister_class(AUTOMATON_PT_vse_panel)
+    except: pass
+    
+    AUTOMATON_PT_view3d_panel.bl_category = prefs.panel_tab_name
+    AUTOMATON_PT_vse_panel.bl_category = prefs.panel_tab_name
+    
+    try: bpy.utils.register_class(AUTOMATON_PT_view3d_panel)
+    except: pass
+    try: bpy.utils.register_class(AUTOMATON_PT_vse_panel)
+    except: pass
+    
+    return None
+
+def update_panel_category(self, context):
+    if not bpy.app.timers.is_registered(defer_panel_update):
+        bpy.app.timers.register(defer_panel_update, first_interval=0.01)
+
 def auto_detect_scripts_path(self, context):
     """Callback when project_root changes. Sets scripts path based on Kitsu match."""
     global _is_loading_config
@@ -460,6 +484,23 @@ class AutomatonFolder(bpy.types.PropertyGroup):
 class AutomatonPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
     
+    panel_tab_name: bpy.props.StringProperty(
+        name="Tab Name",
+        description="Name of the N-Panel tab",
+        default="Automaton",
+        update=update_panel_category
+    )
+    show_in_view3d: bpy.props.BoolProperty(
+        name="Show in 3D Viewport",
+        description="Display the Automaton panel in the 3D Viewport",
+        default=True
+    )
+    show_in_vse: bpy.props.BoolProperty(
+        name="Show in Sequence Editor",
+        description="Display the Automaton panel in the Video Sequence Editor",
+        default=True
+    )
+    
     folders: bpy.props.CollectionProperty(type=AutomatonFolder)
     
     general_scripts_path: bpy.props.StringProperty(
@@ -476,6 +517,19 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
 
     def draw(self, context):
         layout = self.layout
+        
+        # --- GENERAL PREFERENCES ---
+        box = layout.box()
+        box.label(text="General Settings", icon='PREFERENCES')
+        
+        row = box.row(align=True)
+        row.prop(self, "panel_tab_name")
+        
+        row = box.row()
+        row.prop(self, "show_in_view3d")
+        row.prop(self, "show_in_vse")
+        
+        layout.separator()
         
         # --- GLOBAL CONFIGURATION ---
         box = layout.box()
@@ -1130,10 +1184,24 @@ class AUTOMATON_PT_view3d_panel(AUTOMATON_PT_panel_base, bpy.types.Panel):
     bl_idname = "AUTOMATON_PT_view3d_panel"
     bl_space_type = 'VIEW_3D'
 
+    @classmethod
+    def poll(cls, context):
+        prefs = context.preferences.addons.get(__package__)
+        if prefs:
+            return prefs.preferences.show_in_view3d
+        return True
+
 class AUTOMATON_PT_vse_panel(AUTOMATON_PT_panel_base, bpy.types.Panel):
     """Creates a Panel in the Video Sequence Editor N-Panel"""
     bl_idname = "AUTOMATON_PT_vse_panel"
     bl_space_type = 'SEQUENCE_EDITOR'
+
+    @classmethod
+    def poll(cls, context):
+        prefs = context.preferences.addons.get(__package__)
+        if prefs:
+            return prefs.preferences.show_in_vse
+        return True
 
 
 # ------------------------------------------------------------------------
@@ -1389,6 +1457,9 @@ def sync_ui_with_configs():
     prefs = bpy.context.preferences.addons.get(__package__)
     if prefs and hasattr(prefs, 'preferences'):
         addon_prefs = prefs.preferences
+        
+        if AUTOMATON_PT_view3d_panel.bl_category != addon_prefs.panel_tab_name:
+            update_panel_category(addon_prefs, bpy.context)
         
         # Auto-setup from Kitsu if no projects exist
         if len(addon_prefs.folders) == 0:
