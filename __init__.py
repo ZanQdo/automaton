@@ -430,7 +430,11 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         if self.general_expanded:
             inner_box = box.box()
             inner_box.label(text="Applies to any blend file that does not match a configured project below.", icon='INFO')
-            inner_box.prop(self, "general_scripts_path", text="Scripts Directory")
+            
+            gen_row = inner_box.row(align=True)
+            gen_row.prop(self, "general_scripts_path", text="Scripts Directory")
+            clear_gen_op = gen_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
+            clear_gen_op.target = "general_scripts_path"
             
             scripts_dir = bpy.path.abspath(self.general_scripts_path) if self.general_scripts_path else ""
             if not scripts_dir or not os.path.isdir(scripts_dir):
@@ -487,13 +491,21 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             
             if folder.expanded:
                 inner_box = box.box()
-                inner_box.prop(folder, "project_root", text="Project Root")
+                
+                root_row = inner_box.row(align=True)
+                root_row.prop(folder, "project_root", text="Project Root")
+                clear_root_op = root_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
+                clear_root_op.target = "project_root"
+                clear_root_op.folder_index = i
                 
                 path_row = inner_box.row(align=True)
                 path_row.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
                 pick_op = path_row.operator("automaton.pick_path", icon='FILE_FOLDER', text="")
                 pick_op.folder_index = i
                 pick_op.subpath_index = -1
+                clear_path_op = path_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
+                clear_path_op.target = "scripts_rel_path"
+                clear_path_op.folder_index = i
                 
                 scripts_dir = get_scripts_dir(folder)
                 
@@ -810,6 +822,32 @@ class AUTOMATON_OT_toggle_rule(bpy.types.Operator):
         except IndexError:
             pass # Failsafe just in case rule was deleted but UI hadn't updated
             
+        return {'FINISHED'}
+
+
+class AUTOMATON_OT_clear_string(bpy.types.Operator):
+    """Clear the path"""
+    bl_idname = "automaton.clear_string"
+    bl_label = "Clear Path"
+    
+    target: bpy.props.StringProperty()
+    folder_index: bpy.props.IntProperty(default=-1)
+    
+    def execute(self, context):
+        prefs = context.preferences.addons.get(__package__)
+        if not prefs:
+            return {'CANCELLED'}
+        prefs = prefs.preferences
+        
+        if self.target == "general_scripts_path":
+            prefs.general_scripts_path = ""
+        elif self.folder_index >= 0:
+            folder = prefs.folders[self.folder_index]
+            if self.target == "project_root":
+                folder.project_root = ""
+            elif self.target == "scripts_rel_path":
+                folder.scripts_rel_path = ""
+                
         return {'FINISHED'}
 
 
@@ -1328,6 +1366,7 @@ classes = (
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
     AUTOMATON_OT_toggle_rule,
+    AUTOMATON_OT_clear_string,
     AUTOMATON_OT_toggle_local_trigger,
     AUTOMATON_OT_pick_path,
     AUTOMATON_PT_main_panel,
