@@ -431,7 +431,8 @@ class AUTOMATON_OT_pick_scripts_path(bpy.types.Operator):
     bl_label = "Pick Scripts Folder"
     
     directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
-    folder_index: bpy.props.IntProperty(options={'SKIP_SAVE'})
+    # Added 'HIDDEN' to options so it does not display in the file browser sidebar
+    folder_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
     
     def invoke(self, context, event):
         prefs = context.preferences.addons[__package__].preferences
