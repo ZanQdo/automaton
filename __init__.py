@@ -48,8 +48,8 @@ def get_kitsu_project_root(context):
 #    JSON Configuration Handlers
 # ------------------------------------------------------------------------
 
-def save_config_data(scripts_dir, rules):
-    """Writes rules collection into a JSON file in the specified directory."""
+def save_config_data(scripts_dir, rules, project_name=""):
+    """Writes rules collection and project name into a JSON file in the specified directory."""
     if not scripts_dir or not os.path.isdir(scripts_dir):
         return
         
@@ -57,7 +57,10 @@ def save_config_data(scripts_dir, rules):
     if not config_path: 
         return
         
-    data = {"rules": []}
+    data = {
+        "name": project_name,
+        "rules": []
+    }
     
     for rule in rules:
         data["rules"].append({
@@ -72,8 +75,8 @@ def save_config_data(scripts_dir, rules):
     except Exception as e:
         print(f"Automaton: Error saving config to {scripts_dir}: {e}")
 
-def load_config_data(scripts_dir, rules_collection):
-    """Reads JSON file from the directory and updates the rules collection."""
+def load_config_data(scripts_dir, rules_collection, folder_obj=None):
+    """Reads JSON file from the directory and updates the rules collection and folder name."""
     global _is_loading_config
     config_path = get_config_path(scripts_dir)
     
@@ -86,6 +89,10 @@ def load_config_data(scripts_dir, rules_collection):
                 data = json.load(f)
                 
             rules_data = data if isinstance(data, list) else data.get("rules", [])
+            
+            # Apply project name if provided a folder object
+            if folder_obj and isinstance(data, dict) and "name" in data:
+                folder_obj.name = data.get("name", "New Project")
                 
             for item in rules_data:
                 rule = rules_collection.add()
@@ -98,10 +105,10 @@ def load_config_data(scripts_dir, rules_collection):
     _is_loading_config = False
 
 def save_config(context, folder):
-    save_config_data(get_scripts_dir(folder), folder.rules)
+    save_config_data(get_scripts_dir(folder), folder.rules, folder.name)
 
 def load_config(context, folder):
-    load_config_data(get_scripts_dir(folder), folder.rules)
+    load_config_data(get_scripts_dir(folder), folder.rules, folder_obj=folder)
 
 def save_general_config(context, prefs):
     if prefs.general_scripts_path:
@@ -262,6 +269,12 @@ class AutomatonRule(bpy.types.PropertyGroup):
     )
 
 class AutomatonFolder(bpy.types.PropertyGroup):
+    name: bpy.props.StringProperty(
+        name="Project Name",
+        description="Name of the project configuration",
+        default="New Project",
+        update=trigger_save
+    )
     project_root: bpy.props.StringProperty(
         name="Project Root Directory",
         description="Choose the main root directory of your project",
@@ -353,13 +366,15 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             
             row = box.row(align=True)
             row.prop(folder, "expanded", icon='TRIA_DOWN' if folder.expanded else 'TRIA_RIGHT', text="", emboss=False)
-            row.prop(folder, "project_root", text="")
+            row.prop(folder, "name", text="")
             
             remove_op = row.operator(AUTOMATON_OT_remove_folder.bl_idname, text="", icon='X')
             remove_op.index = i
             
             if folder.expanded:
                 inner_box = box.box()
+                
+                inner_box.prop(folder, "project_root", text="Project Root")
                 
                 path_row = inner_box.row(align=True)
                 path_row.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
@@ -442,6 +457,8 @@ class AUTOMATON_OT_add_folder(bpy.types.Operator):
                 pass
         
         folder = prefs.folders.add()
+        folder.name = "New Project"
+        
         if kitsu_root and not kitsu_already_used:
             folder.project_root = kitsu_root
                 
@@ -627,7 +644,8 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                 
             scripts_dir = get_scripts_dir(folder)
             if scripts_dir and os.path.isdir(scripts_dir):
-                if self.draw_scripts_box(layout, scripts_dir, folder.rules, os.path.basename(scripts_dir) or scripts_dir):
+                title = folder.name if folder.name else (os.path.basename(scripts_dir) or scripts_dir)
+                if self.draw_scripts_box(layout, scripts_dir, folder.rules, title):
                     has_valid_scripts = True
                     
         # 2. Global Scripts (Only if no project match)
