@@ -987,11 +987,9 @@ class AUTOMATON_OT_pick_path(bpy.types.Operator):
 #    Panels
 # ------------------------------------------------------------------------
 
-class AUTOMATON_PT_main_panel(bpy.types.Panel):
-    """Creates a Panel in the 3D Viewport N-Panel"""
+class AUTOMATON_PT_panel_base:
+    """Base class containing logic for Automaton N-Panels."""
     bl_label = "Automaton Scripts"
-    bl_idname = "AUTOMATON_PT_main_panel"
-    bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     bl_category = 'Automaton'
 
@@ -1126,6 +1124,16 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             
         if not has_valid_scripts:
             layout.label(text="No python scripts found for current context.")
+
+class AUTOMATON_PT_view3d_panel(AUTOMATON_PT_panel_base, bpy.types.Panel):
+    """Creates a Panel in the 3D Viewport N-Panel"""
+    bl_idname = "AUTOMATON_PT_view3d_panel"
+    bl_space_type = 'VIEW_3D'
+
+class AUTOMATON_PT_vse_panel(AUTOMATON_PT_panel_base, bpy.types.Panel):
+    """Creates a Panel in the Video Sequence Editor N-Panel"""
+    bl_idname = "AUTOMATON_PT_vse_panel"
+    bl_space_type = 'SEQUENCE_EDITOR'
 
 
 # ------------------------------------------------------------------------
@@ -1416,7 +1424,8 @@ classes = (
     AUTOMATON_OT_clear_string,
     AUTOMATON_OT_toggle_local_trigger,
     AUTOMATON_OT_pick_path,
-    AUTOMATON_PT_main_panel,
+    AUTOMATON_PT_view3d_panel,
+    AUTOMATON_PT_vse_panel,
 )
 
 def register():
