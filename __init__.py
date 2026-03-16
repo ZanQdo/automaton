@@ -587,7 +587,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                                 except: pass
                                 
                                 info_row = r_row.row(align=True)
-                                info_row.enabled = False
+                                info_row.enabled = inh_rule.enabled
                                 script_display = os.path.splitext(inh_rule.script_file)[0]
                                 info_row.label(text=f"{script_display} - {handler_label}")
                                 
