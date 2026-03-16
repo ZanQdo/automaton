@@ -14,8 +14,14 @@ def get_scripts_dir(folder):
     if not folder.project_root or not folder.scripts_rel_path:
         return ""
     root = bpy.path.abspath(folder.project_root)
+    
+    # Strip leading '//' if Blender's file browser inserted it
+    raw_rel = folder.scripts_rel_path
+    if raw_rel.startswith('//'):
+        raw_rel = raw_rel[2:]
+        
     # Ensure standard OS path separators are used
-    rel_path = os.path.normpath(folder.scripts_rel_path)
+    rel_path = os.path.normpath(raw_rel)
     return os.path.normpath(os.path.join(root, rel_path))
 
 def get_config_path(scripts_dir):
@@ -238,6 +244,7 @@ class AutomatonFolder(bpy.types.PropertyGroup):
         name="Scripts Sub-path",
         description="Relative path from project root to the scripts folder",
         default="automaton",
+        subtype='DIR_PATH',
         update=trigger_load
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
@@ -343,11 +350,27 @@ class AUTOMATON_OT_add_folder(bpy.types.Operator):
     
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
+        
+        # Check if Kitsu root is already in use by an existing project
+        kitsu_root = get_kitsu_project_root(context)
+        kitsu_already_used = False
+        
+        if kitsu_root:
+            try:
+                abs_kitsu = os.path.normcase(os.path.abspath(bpy.path.abspath(kitsu_root)))
+                for existing_folder in prefs.folders:
+                    if existing_folder.project_root:
+                        abs_existing = os.path.normcase(os.path.abspath(bpy.path.abspath(existing_folder.project_root)))
+                        if abs_existing == abs_kitsu:
+                            kitsu_already_used = True
+                            break
+            except Exception:
+                pass
+        
         folder = prefs.folders.add()
         
-        # Auto-fill project root from blender-kitsu if available
-        kitsu_root = get_kitsu_project_root(context)
-        if kitsu_root:
+        # Auto-fill project root from blender-kitsu if available and not already used
+        if kitsu_root and not kitsu_already_used:
             folder.project_root = kitsu_root
                 
         return {'FINISHED'}
