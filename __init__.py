@@ -317,7 +317,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
 class AutomatonSubpath(bpy.types.PropertyGroup):
     rel_path: bpy.props.StringProperty(
         name="Relative Subpath",
-        description="Relative path from project root to override triggers (e.g. assets/characters)",
+        description="Relative path from project root to apply specific triggers (e.g. assets/characters)",
         default="assets",
         update=trigger_save
     )
@@ -387,6 +387,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         
         if self.general_expanded:
             inner_box = box.box()
+            inner_box.label(text="Applies to any blend file that does not match a configured project below.", icon='INFO')
             inner_box.prop(self, "general_scripts_path", text="Scripts Directory")
             
             scripts_dir = bpy.path.abspath(self.general_scripts_path) if self.general_scripts_path else ""
@@ -415,8 +416,9 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         layout.separator()
         
         # --- PROJECT CONFIGURATION ---
+        layout.label(text="Project Configurations:")
+        layout.label(text="Triggers that apply only to blend files saved within a project's root folder.", icon='INFO')
         row = layout.row()
-        row.label(text="Project Configurations:")
         row.operator("automaton.add_folder", text="Add Project", icon='ADD')
         
         if len(self.folders) == 0:
@@ -453,6 +455,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 
                 # --- ROOT TRIGGERS ---
                 inner_box.label(text="Project Triggers (Root Fallback):")
+                inner_box.label(text="Default scripts to run for this project. Can be overridden by Subpaths.", icon='INFO')
                 if len(folder.rules) == 0:
                     inner_box.label(text="No root triggers set.", icon='INFO')
                     
@@ -473,7 +476,8 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 
                 # --- SUBPATHS ---
                 inner_box.separator()
-                inner_box.label(text="Subpath Overrides:")
+                inner_box.label(text="Subpath Triggers:")
+                inner_box.label(text="Define different scripts to run if the file is inside a specific sub-folder.", icon='INFO')
                 
                 for k, sp in enumerate(folder.subpaths):
                     sp_box = inner_box.box()
@@ -584,7 +588,7 @@ class AUTOMATON_OT_remove_folder(bpy.types.Operator):
 
 
 class AUTOMATON_OT_add_subpath(bpy.types.Operator):
-    """Add a new subpath override to the project"""
+    """Add a new subpath trigger to the project"""
     bl_idname = "automaton.add_subpath"
     bl_label = "Add Subpath"
     
@@ -599,7 +603,7 @@ class AUTOMATON_OT_add_subpath(bpy.types.Operator):
 
 
 class AUTOMATON_OT_remove_subpath(bpy.types.Operator):
-    """Remove a subpath override from the project"""
+    """Remove a subpath trigger from the project"""
     bl_idname = "automaton.remove_subpath"
     bl_label = "Remove Subpath"
     
