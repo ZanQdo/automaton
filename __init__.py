@@ -48,19 +48,18 @@ def get_kitsu_project_root(context):
 #    JSON Configuration Handlers
 # ------------------------------------------------------------------------
 
-def save_config(context, folder):
-    """Writes the current rules for a specific folder into its JSON file."""
-    scripts_dir = get_scripts_dir(folder)
+def save_config_data(scripts_dir, rules):
+    """Writes rules collection into a JSON file in the specified directory."""
+    if not scripts_dir or not os.path.isdir(scripts_dir):
+        return
+        
     config_path = get_config_path(scripts_dir)
-    
     if not config_path: 
         return
         
-    data = {
-        "rules": []
-    }
+    data = {"rules": []}
     
-    for rule in folder.rules:
+    for rule in rules:
         data["rules"].append({
             "script_file": rule.script_file,
             "handler_type": rule.handler_type,
@@ -71,37 +70,46 @@ def save_config(context, folder):
         with open(config_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=4)
     except Exception as e:
-        print(f"Automaton: Error saving config for {scripts_dir}: {e}")
+        print(f"Automaton: Error saving config to {scripts_dir}: {e}")
 
-def load_config(context, folder):
-    """Reads the shared JSON file for a specific folder and updates the local UI."""
+def load_config_data(scripts_dir, rules_collection):
+    """Reads JSON file from the directory and updates the rules collection."""
     global _is_loading_config
-    scripts_dir = get_scripts_dir(folder)
     config_path = get_config_path(scripts_dir)
     
     _is_loading_config = True
-    folder.rules.clear()
+    rules_collection.clear()
     
     if config_path and os.path.exists(config_path):
         try:
             with open(config_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
                 
-            # Handle migration from older versions where the config was just a list
-            if isinstance(data, list):
-                rules_data = data
-            else:
-                rules_data = data.get("rules", [])
+            rules_data = data if isinstance(data, list) else data.get("rules", [])
                 
             for item in rules_data:
-                rule = folder.rules.add()
+                rule = rules_collection.add()
                 rule.script_file = item.get("script_file", "NONE")
                 rule.handler_type = item.get("handler_type", "load_post")
                 rule.enabled = item.get("enabled", True)
         except Exception as e:
-            print(f"Automaton: Error loading config for {scripts_dir}: {e}")
+            print(f"Automaton: Error loading config from {scripts_dir}: {e}")
             
     _is_loading_config = False
+
+def save_config(context, folder):
+    save_config_data(get_scripts_dir(folder), folder.rules)
+
+def load_config(context, folder):
+    load_config_data(get_scripts_dir(folder), folder.rules)
+
+def save_general_config(context, prefs):
+    if prefs.general_scripts_path:
+        save_config_data(bpy.path.abspath(prefs.general_scripts_path), prefs.general_rules)
+
+def load_general_config(context, prefs):
+    if prefs.general_scripts_path:
+        load_config_data(bpy.path.abspath(prefs.general_scripts_path), prefs.general_rules)
 
 
 # ------------------------------------------------------------------------
@@ -119,10 +127,15 @@ def trigger_save(self, context):
         return
     prefs = prefs.preferences
     
-    # Check if self is a Folder or a Rule to know which config to save
     if hasattr(self, "rules"):  # It is an AutomatonFolder
         save_config(context, self)
     elif hasattr(self, "script_file"):  # It is an AutomatonRule
+        # Check global rules
+        for rule in prefs.general_rules:
+            if rule.as_pointer() == self.as_pointer():
+                save_general_config(context, prefs)
+                return
+        # Check project rules
         for folder in prefs.folders:
             for rule in folder.rules:
                 if rule.as_pointer() == self.as_pointer():
@@ -136,6 +149,13 @@ def trigger_load(self, context):
         return
     if hasattr(self, "rules"): # Ensure self is an AutomatonFolder
         load_config(context, self)
+
+def trigger_load_general(self, context):
+    """Callback to load rules for the global configuration"""
+    global _is_loading_config
+    if _is_loading_config:
+        return
+    load_general_config(context, self)
 
 def auto_detect_scripts_path(self, context):
     """Callback when project_root changes. Sets scripts path based on Kitsu match."""
@@ -167,24 +187,30 @@ def get_available_scripts(self, context):
     items = [("NONE", "None", "No script selected")]
     try:
         prefs = context.preferences.addons[__package__].preferences
+        scripts_dir = None
         
-        # Locate the parent folder for this rule
-        parent_folder = None
-        for folder in prefs.folders:
-            for rule in folder.rules:
-                if rule.as_pointer() == self.as_pointer():
-                    parent_folder = folder
-                    break
-            if parent_folder:
+        # 1. Check Global Rules
+        for rule in prefs.general_rules:
+            if rule.as_pointer() == self.as_pointer():
+                if prefs.general_scripts_path:
+                    scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
                 break
                 
-        if parent_folder:
-            scripts_dir = get_scripts_dir(parent_folder)
-            if scripts_dir and os.path.isdir(scripts_dir):
-                py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
-                for f in sorted(py_files):
-                    items.append((f, os.path.splitext(f)[0], ""))
-                    
+        # 2. Check Project Folders if not found
+        if not scripts_dir:
+            for folder in prefs.folders:
+                for rule in folder.rules:
+                    if rule.as_pointer() == self.as_pointer():
+                        scripts_dir = get_scripts_dir(folder)
+                        break
+                if scripts_dir:
+                    break
+                
+        if scripts_dir and os.path.isdir(scripts_dir):
+            py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+            for f in sorted(py_files):
+                items.append((f, os.path.splitext(f)[0], ""))
+                
         return items
     except Exception:
         return items
@@ -264,12 +290,58 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
     
     folders: bpy.props.CollectionProperty(type=AutomatonFolder)
+    
+    general_scripts_path: bpy.props.StringProperty(
+        name="Global Scripts Directory",
+        description="Path to scripts for files not matched to any specific project",
+        subtype='DIR_PATH',
+        update=trigger_load_general
+    )
+    general_rules: bpy.props.CollectionProperty(type=AutomatonRule)
+    general_expanded: bpy.props.BoolProperty(
+        name="Global Expanded",
+        default=True
+    )
 
     def draw(self, context):
         layout = self.layout
         
+        # --- GLOBAL CONFIGURATION ---
+        box = layout.box()
+        row = box.row(align=True)
+        row.prop(self, "general_expanded", icon='TRIA_DOWN' if self.general_expanded else 'TRIA_RIGHT', text="", emboss=False)
+        row.label(text="Global Configuration (No Project Match)")
+        
+        if self.general_expanded:
+            inner_box = box.box()
+            inner_box.prop(self, "general_scripts_path", text="Scripts Directory")
+            
+            scripts_dir = bpy.path.abspath(self.general_scripts_path) if self.general_scripts_path else ""
+            if not scripts_dir or not os.path.isdir(scripts_dir):
+                inner_box.label(text="Please select a valid directory.", icon='ERROR')
+            else:
+                inner_box.separator()
+                if len(self.general_rules) == 0:
+                    inner_box.label(text="No global triggers set.", icon='INFO')
+                    
+                for j, rule in enumerate(self.general_rules):
+                    r_row = inner_box.row(align=True)
+                    r_row.prop(rule, "enabled", text="")
+                    r_row.prop(rule, "script_file", text="")
+                    r_row.prop(rule, "handler_type", text="")
+                    
+                    rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
+                    rm_rule_op.folder_index = -1
+                    rm_rule_op.rule_index = j
+                    
+                add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Global Trigger", icon='ADD')
+                add_rule_op.folder_index = -1
+                
+        layout.separator()
+        
+        # --- PROJECT CONFIGURATION ---
         row = layout.row()
-        row.label(text="Automation Projects:")
+        row.label(text="Project Configurations:")
         row.operator("automaton.add_folder", text="Add Project", icon='ADD')
         
         if len(self.folders) == 0:
@@ -279,7 +351,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         for i, folder in enumerate(self.folders):
             box = layout.box()
             
-            # Header
             row = box.row(align=True)
             row.prop(folder, "expanded", icon='TRIA_DOWN' if folder.expanded else 'TRIA_RIGHT', text="", emboss=False)
             row.prop(folder, "project_root", text="")
@@ -290,7 +361,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             if folder.expanded:
                 inner_box = box.box()
                 
-                # Relative Scripts Path Editor
                 path_row = inner_box.row(align=True)
                 path_row.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
                 pick_op = path_row.operator("automaton.pick_scripts_path", icon='FILE_FOLDER', text="")
@@ -317,7 +387,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     rm_rule_op.folder_index = i
                     rm_rule_op.rule_index = j
                     
-                add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Trigger", icon='ADD')
+                add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Project Trigger", icon='ADD')
                 add_rule_op.folder_index = i
 
 
@@ -356,7 +426,6 @@ class AUTOMATON_OT_add_folder(bpy.types.Operator):
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
         
-        # Check if Kitsu root is already in use by an existing project
         kitsu_root = get_kitsu_project_root(context)
         kitsu_already_used = False
         
@@ -373,8 +442,6 @@ class AUTOMATON_OT_add_folder(bpy.types.Operator):
                 pass
         
         folder = prefs.folders.add()
-        
-        # Auto-fill project root from blender-kitsu if available and not already used
         if kitsu_root and not kitsu_already_used:
             folder.project_root = kitsu_root
                 
@@ -395,33 +462,41 @@ class AUTOMATON_OT_remove_folder(bpy.types.Operator):
 
 
 class AUTOMATON_OT_add_rule(bpy.types.Operator):
-    """Add a new automated trigger rule to the folder"""
+    """Add a new automated trigger rule"""
     bl_idname = "automaton.add_rule"
     bl_label = "Add Rule"
     
-    folder_index: bpy.props.IntProperty()
+    folder_index: bpy.props.IntProperty(default=-1)
     
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
-        folder = prefs.folders[self.folder_index]
-        folder.rules.add()
-        save_config(context, folder)
+        if self.folder_index == -1:
+            prefs.general_rules.add()
+            save_general_config(context, prefs)
+        else:
+            folder = prefs.folders[self.folder_index]
+            folder.rules.add()
+            save_config(context, folder)
         return {'FINISHED'}
 
 
 class AUTOMATON_OT_remove_rule(bpy.types.Operator):
-    """Remove an automated trigger rule from the folder"""
+    """Remove an automated trigger rule"""
     bl_idname = "automaton.remove_rule"
     bl_label = "Remove Rule"
     
-    folder_index: bpy.props.IntProperty()
+    folder_index: bpy.props.IntProperty(default=-1)
     rule_index: bpy.props.IntProperty()
     
     def execute(self, context):
         prefs = context.preferences.addons[__package__].preferences
-        folder = prefs.folders[self.folder_index]
-        folder.rules.remove(self.rule_index)
-        save_config(context, folder)
+        if self.folder_index == -1:
+            prefs.general_rules.remove(self.rule_index)
+            save_general_config(context, prefs)
+        else:
+            folder = prefs.folders[self.folder_index]
+            folder.rules.remove(self.rule_index)
+            save_config(context, folder)
         return {'FINISHED'}
 
 
@@ -431,19 +506,16 @@ class AUTOMATON_OT_pick_scripts_path(bpy.types.Operator):
     bl_label = "Pick Scripts Folder"
     
     directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
-    # Added 'HIDDEN' to options so it does not display in the file browser sidebar
     folder_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
     
     def invoke(self, context, event):
         prefs = context.preferences.addons[__package__].preferences
         folder = prefs.folders[self.folder_index]
         
-        # Start file browser at current absolute path, or project root
         current_dir = get_scripts_dir(folder)
         if not current_dir or not os.path.exists(current_dir):
             current_dir = bpy.path.abspath(folder.project_root) if folder.project_root else "//"
             
-        # Ensure trailing slash to open INSIDE the folder in Blender's browser
         if current_dir and not current_dir.endswith(os.sep):
             current_dir += os.sep
             
@@ -459,18 +531,12 @@ class AUTOMATON_OT_pick_scripts_path(bpy.types.Operator):
             try:
                 abs_root = os.path.abspath(bpy.path.abspath(folder.project_root))
                 abs_dir = os.path.abspath(bpy.path.abspath(self.directory))
-                
-                # Calculate relative path
                 rel = os.path.relpath(abs_dir, abs_root)
                 rel = rel.replace('\\', '/')
-                
-                # If they picked the root folder itself
                 if rel == ".":
                     rel = ""
-                    
                 folder.scripts_rel_path = rel
             except ValueError:
-                # Fallback if folders are on entirely different drives (Windows)
                 folder.scripts_rel_path = self.directory
         else:
             folder.scripts_rel_path = self.directory
@@ -490,6 +556,39 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
     bl_region_type = 'UI'
     bl_category = 'Automaton'
 
+    def draw_scripts_box(self, layout, scripts_dir, rules, title):
+        """Helper to draw the execution box for a scripts directory."""
+        py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+        if not py_files:
+            return False
+            
+        box = layout.box()
+        box.label(text=title, icon='FILE_FOLDER')
+        
+        col = box.column()
+        for py_file in sorted(py_files):
+            script_box = col.box()
+            full_path = os.path.join(scripts_dir, py_file)
+            display_name = os.path.splitext(py_file)[0]
+            
+            # Execution button
+            op = script_box.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
+            op.filepath = full_path
+            
+            # Look up active triggers
+            active_triggers = [r for r in rules if r.script_file == py_file and r.enabled]
+            if active_triggers:
+                for r in active_triggers:
+                    try:
+                        trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
+                    except KeyError:
+                        trigger_name = r.handler_type
+                        
+                    trigger_row = script_box.row()
+                    trigger_row.alignment = 'LEFT'
+                    trigger_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
+        return True
+
     def draw(self, context):
         layout = self.layout
         prefs = context.preferences.addons.get(__package__)
@@ -498,136 +597,125 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             return
             
         prefs = prefs.preferences
+        matched_project = False
+        abs_blend_path = ""
         
-        if len(prefs.folders) == 0:
-            layout.label(text="No projects added.", icon='ERROR')
+        if bpy.data.filepath:
+            abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
+            for folder in prefs.folders:
+                if folder.project_root:
+                    abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
+                    if not abs_project_root.endswith(os.sep):
+                        abs_project_root += os.sep
+                    if abs_blend_path.startswith(abs_project_root):
+                        matched_project = True
+                        break
+                        
+        has_valid_scripts = False
+        
+        # 1. Active Project Scripts
+        for folder in prefs.folders:
+            if not folder.project_root or not abs_blend_path:
+                continue
+                
+            abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
+            if not abs_project_root.endswith(os.sep):
+                abs_project_root += os.sep
+                
+            if not abs_blend_path.startswith(abs_project_root):
+                continue
+                
+            scripts_dir = get_scripts_dir(folder)
+            if scripts_dir and os.path.isdir(scripts_dir):
+                if self.draw_scripts_box(layout, scripts_dir, folder.rules, os.path.basename(scripts_dir) or scripts_dir):
+                    has_valid_scripts = True
+                    
+        # 2. Global Scripts (Only if no project match)
+        if not matched_project and prefs.general_scripts_path:
+            scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
+            if scripts_dir and os.path.isdir(scripts_dir):
+                if self.draw_scripts_box(layout, scripts_dir, prefs.general_rules, f"Global: {os.path.basename(scripts_dir) or scripts_dir}"):
+                    has_valid_scripts = True
+
+        if len(prefs.folders) == 0 and not prefs.general_scripts_path:
+            layout.label(text="No configuration added.", icon='ERROR')
             layout.operator("preferences.addon_show", text="Open Preferences").module = __package__
             return
             
-        has_valid_scripts = False
-        
-        for folder in prefs.folders:
-            scripts_dir = get_scripts_dir(folder)
-            
-            if not scripts_dir or not os.path.isdir(scripts_dir):
-                continue
-                
-            # Filter execution by the chosen project root
-            if folder.project_root:
-                if not bpy.data.filepath:
-                    continue  # The file is unsaved, so it can't match a target directory
-                
-                # Get absolute paths to ensure accurate comparisons
-                abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
-                abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
-                
-                # Append OS separator so we don't partially match folder names 
-                if not abs_project_root.endswith(os.sep):
-                    abs_project_root += os.sep
-                    
-                if not abs_blend_path.startswith(abs_project_root):
-                    continue  # Blend file is not within the project directory or its subdirectories
-
-            py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
-            if not py_files:
-                continue
-                
-            has_valid_scripts = True
-            
-            box = layout.box()
-            box.label(text=os.path.basename(scripts_dir) or scripts_dir, icon='FILE_FOLDER')
-            
-            col = box.column()
-            for py_file in sorted(py_files):
-                script_box = col.box()
-                full_path = os.path.join(scripts_dir, py_file)
-                display_name = os.path.splitext(py_file)[0]
-                
-                # Execution button
-                op = script_box.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
-                op.filepath = full_path
-                
-                # Look up active triggers for this specific script
-                active_triggers = [r for r in folder.rules if r.script_file == py_file and r.enabled]
-                if active_triggers:
-                    for r in active_triggers:
-                        # Extract the human-readable Enum name if possible
-                        try:
-                            trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
-                        except KeyError:
-                            trigger_name = r.handler_type
-                            
-                        trigger_row = script_box.row()
-                        trigger_row.alignment = 'LEFT'
-                        trigger_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
-
         if not has_valid_scripts:
-            layout.label(text="No python scripts found in configured folders.")
+            layout.label(text="No python scripts found for current context.")
 
 
 # ------------------------------------------------------------------------
 #    App Handlers logic
 # ------------------------------------------------------------------------
 
+def execute_triggers(scripts_dir, handler_name):
+    """Executes matching python scripts based on the shared JSON config in a directory"""
+    config_path = get_config_path(scripts_dir)
+    if not config_path or not os.path.exists(config_path):
+        return
+
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+    except Exception as e:
+        print(f"Automaton: Failed to read shared config {config_path} | {e}")
+        return
+        
+    rules = data if isinstance(data, list) else data.get("rules", [])
+    
+    for rule in rules:
+        if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
+            script_name = rule.get('script_file')
+            if not script_name or script_name == 'NONE':
+                continue
+                
+            filepath = os.path.join(scripts_dir, script_name)
+            if os.path.exists(filepath):
+                try:
+                    with open(filepath, 'r', encoding='utf-8') as f:
+                        exec(compile(f.read(), filepath, 'exec'), globals())
+                except Exception as e:
+                    print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
+                    traceback.print_exc()
+
 def run_automated_scripts(handler_name):
-    """Reads directly from the JSON files to execute mapped scripts, ignoring local user prefs."""
+    """Determines context and routes execution properly."""
     addon_prefs = bpy.context.preferences.addons.get(__package__)
     if not addon_prefs:
         return
         
     prefs = addon_prefs.preferences
+    matched_project = False
+    abs_blend_path = ""
     
-    for folder in prefs.folders:
-        scripts_dir = get_scripts_dir(folder)
-        config_path = get_config_path(scripts_dir)
+    if bpy.data.filepath:
+        abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
         
-        if not config_path or not os.path.exists(config_path):
-            continue
-
-        # Direct JSON Read (Pulls latest shared rules instantly)
-        try:
-            with open(config_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-        except Exception as e:
-            print(f"Automaton: Failed to read shared config {config_path} | {e}")
+    # 1. Evaluate Projects
+    for folder in prefs.folders:
+        if not folder.project_root:
             continue
             
-        if isinstance(data, list):
-            rules = data
-        else:
-            rules = data.get("rules", [])
+        if not abs_blend_path:
+            continue # Unsaved file cannot match a project directory
             
-        # Filter execution by the chosen project root
-        if folder.project_root:
-            if not bpy.data.filepath:
-                continue  # The file is unsaved, so it can't match a target directory
+        abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
+        if not abs_project_root.endswith(os.sep):
+            abs_project_root += os.sep
             
-            # Get absolute paths to ensure accurate comparisons
-            abs_blend_path = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.filepath)))
-            abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
+        if abs_blend_path.startswith(abs_project_root):
+            matched_project = True
+            scripts_dir = get_scripts_dir(folder)
+            if scripts_dir:
+                execute_triggers(scripts_dir, handler_name)
             
-            # Append OS separator so we don't partially match folder names 
-            if not abs_project_root.endswith(os.sep):
-                abs_project_root += os.sep
-                
-            if not abs_blend_path.startswith(abs_project_root):
-                continue  # Blend file is not within the target directory or its subdirectories
-                
-        # Run triggered scripts from this folder
-        for rule in rules:
-            if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
-                script_name = rule.get('script_file')
-                if not script_name or script_name == 'NONE':
-                    continue
-                    
-                filepath = os.path.join(scripts_dir, script_name)
-                if os.path.exists(filepath):
-                    try:
-                        with open(filepath, 'r', encoding='utf-8') as f:
-                            exec(compile(f.read(), filepath, 'exec'), globals())
-                    except Exception as e:
-                        print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
-                        traceback.print_exc()
+    # 2. Evaluate Global Rules (Only if no project matched)
+    if not matched_project and prefs.general_scripts_path:
+        scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
+        if scripts_dir:
+            execute_triggers(scripts_dir, handler_name)
 
 # We use generic *args and **kwargs to safely wrap handlers that pass different arguments
 @bpy.app.handlers.persistent
@@ -779,6 +867,10 @@ def sync_ui_with_configs():
                 
         for folder in addon_prefs.folders:
             load_config(bpy.context, folder)
+            
+        if addon_prefs.general_scripts_path:
+            load_general_config(bpy.context, addon_prefs)
+            
     return None
 
 classes = (
