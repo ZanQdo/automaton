@@ -431,8 +431,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             inner_box = box.box()
             inner_box.label(text="Applies to any blend file that does not match a configured project below.", icon='INFO')
             
-            gen_row = inner_box.row(align=True)
-            gen_row.prop(self, "general_scripts_path", text="Scripts Directory")
+            gen_split = inner_box.split(factor=0.3)
+            gen_split.label(text="Scripts Directory:")
+            gen_row = gen_split.row(align=True)
+            gen_row.prop(self, "general_scripts_path", text="")
             clear_gen_op = gen_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
             clear_gen_op.target = "general_scripts_path"
             
@@ -492,14 +494,18 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             if folder.expanded:
                 inner_box = box.box()
                 
-                root_row = inner_box.row(align=True)
-                root_row.prop(folder, "project_root", text="Project Root")
+                root_split = inner_box.split(factor=0.3)
+                root_split.label(text="Project Root:")
+                root_row = root_split.row(align=True)
+                root_row.prop(folder, "project_root", text="")
                 clear_root_op = root_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
                 clear_root_op.target = "project_root"
                 clear_root_op.folder_index = i
                 
-                path_row = inner_box.row(align=True)
-                path_row.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
+                path_split = inner_box.split(factor=0.3)
+                path_split.label(text="Scripts Sub-path:")
+                path_row = path_split.row(align=True)
+                path_row.prop(folder, "scripts_rel_path", text="")
                 pick_op = path_row.operator("automaton.pick_path", icon='FILE_FOLDER', text="")
                 pick_op.folder_index = i
                 pick_op.subpath_index = -1
