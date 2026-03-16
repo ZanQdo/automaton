@@ -442,7 +442,13 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     
                 for j, rule in enumerate(self.general_rules):
                     r_row = inner_box.row(align=True)
-                    r_row.prop(rule, "enabled", text="")
+                    icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
+                    toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
+                    toggle_op.folder_index = -1
+                    toggle_op.subpath_index = -1
+                    toggle_op.rule_index = j
+                    toggle_op.is_inherited = False
+                    
                     r_row.prop(rule, "script_file", text="")
                     r_row.prop(rule, "handler_type", text="")
                     
@@ -503,7 +509,13 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     
                 for j, rule in enumerate(folder.rules):
                     r_row = inner_box.row(align=True)
-                    r_row.prop(rule, "enabled", text="")
+                    icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
+                    toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
+                    toggle_op.folder_index = i
+                    toggle_op.subpath_index = -1
+                    toggle_op.rule_index = j
+                    toggle_op.is_inherited = False
+                    
                     r_row.prop(rule, "script_file", text="")
                     r_row.prop(rule, "handler_type", text="")
                     
@@ -555,9 +567,14 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                                         inh.enabled = False
                                 sp.disabled_project_rules.clear() # List no longer needed after sync
 
-                            for inh_rule in sp.inherited_rules:
+                            for j, inh_rule in enumerate(sp.inherited_rules):
                                 r_row = sp_box.row(align=True)
-                                r_row.prop(inh_rule, "enabled", text="")
+                                icon = 'CHECKBOX_HLT' if inh_rule.enabled else 'CHECKBOX_DEHLT'
+                                toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
+                                toggle_op.folder_index = i
+                                toggle_op.subpath_index = k
+                                toggle_op.rule_index = j
+                                toggle_op.is_inherited = True
                                 
                                 handler_label = inh_rule.handler_type
                                 try:
@@ -577,7 +594,13 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                             sp_box.label(text="No additional triggers set.", icon='INFO')
                         for j, rule in enumerate(sp.rules):
                             r_row = sp_box.row(align=True)
-                            r_row.prop(rule, "enabled", text="")
+                            icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
+                            toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
+                            toggle_op.folder_index = i
+                            toggle_op.subpath_index = k
+                            toggle_op.rule_index = j
+                            toggle_op.is_inherited = False
+                            
                             r_row.prop(rule, "script_file", text="")
                             r_row.prop(rule, "handler_type", text="")
                             
@@ -744,33 +767,43 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class AUTOMATON_OT_toggle_subpath_override(bpy.types.Operator):
-    """Toggle the active state of an inherited project rule for this specific subpath"""
-    bl_idname = "automaton.toggle_subpath_override"
-    bl_label = "Toggle Project Rule"
+class AUTOMATON_OT_toggle_rule(bpy.types.Operator):
+    """Toggle the enabled state of an automated rule"""
+    bl_idname = "automaton.toggle_rule"
+    bl_label = "Toggle Rule"
     
-    folder_index: bpy.props.IntProperty()
-    subpath_index: bpy.props.IntProperty()
-    rule_id: bpy.props.StringProperty()
+    folder_index: bpy.props.IntProperty(default=-1)
+    subpath_index: bpy.props.IntProperty(default=-1)
+    rule_index: bpy.props.IntProperty()
+    is_inherited: bpy.props.BoolProperty(default=False)
     
     def execute(self, context):
-        prefs = context.preferences.addons[__package__].preferences
-        folder = prefs.folders[self.folder_index]
-        sp = folder.subpaths[self.subpath_index]
-        
-        idx_to_remove = -1
-        for i, d in enumerate(sp.disabled_project_rules):
-            if d.rule_id == self.rule_id:
-                idx_to_remove = i
-                break
-                
-        if idx_to_remove >= 0:
-            sp.disabled_project_rules.remove(idx_to_remove)
-        else:
-            d = sp.disabled_project_rules.add()
-            d.rule_id = self.rule_id
+        prefs = context.preferences.addons.get(__package__)
+        if not prefs:
+            return {'CANCELLED'}
             
-        save_config(context, folder)
+        prefs = prefs.preferences
+        
+        try:
+            if self.folder_index == -1:
+                rule = prefs.general_rules[self.rule_index]
+                rule.enabled = not rule.enabled
+            else:
+                folder = prefs.folders[self.folder_index]
+                if self.subpath_index == -1:
+                    rule = folder.rules[self.rule_index]
+                    rule.enabled = not rule.enabled
+                else:
+                    sp = folder.subpaths[self.subpath_index]
+                    if self.is_inherited:
+                        rule = sp.inherited_rules[self.rule_index]
+                        rule.enabled = not rule.enabled
+                    else:
+                        rule = sp.rules[self.rule_index]
+                        rule.enabled = not rule.enabled
+        except IndexError:
+            pass # Failsafe just in case rule was deleted but UI hadn't updated
+            
         return {'FINISHED'}
 
 
@@ -1288,7 +1321,7 @@ classes = (
     AUTOMATON_OT_remove_subpath,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
-    AUTOMATON_OT_toggle_subpath_override,
+    AUTOMATON_OT_toggle_rule,
     AUTOMATON_OT_toggle_local_trigger,
     AUTOMATON_OT_pick_path,
     AUTOMATON_PT_main_panel,
