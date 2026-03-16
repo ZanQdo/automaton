@@ -349,6 +349,10 @@ class AutomatonDisabledRule(bpy.types.PropertyGroup):
     """Temporary storage for IDs of project rules that are disabled in a subpath."""
     rule_id: bpy.props.StringProperty()
 
+class AutomatonLocalOverride(bpy.types.PropertyGroup):
+    """Tracks triggers disabled for the current local blend file."""
+    trigger_id: bpy.props.StringProperty()
+
 class AutomatonSubpath(bpy.types.PropertyGroup):
     rel_path: bpy.props.StringProperty(
         name="Relative Subpath",
@@ -770,6 +774,30 @@ class AUTOMATON_OT_toggle_subpath_override(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class AUTOMATON_OT_toggle_local_trigger(bpy.types.Operator):
+    """Toggle whether a trigger is allowed to run in the current blend file"""
+    bl_idname = "automaton.toggle_local_trigger"
+    bl_label = "Toggle Local Trigger"
+    
+    trigger_id: bpy.props.StringProperty()
+    
+    def execute(self, context):
+        scene = context.scene
+        idx = -1
+        for i, item in enumerate(scene.automaton_disabled_triggers):
+            if item.trigger_id == self.trigger_id:
+                idx = i
+                break
+        
+        if idx != -1:
+            scene.automaton_disabled_triggers.remove(idx)
+        else:
+            new_item = scene.automaton_disabled_triggers.add()
+            new_item.trigger_id = self.trigger_id
+            
+        return {'FINISHED'}
+
+
 class AUTOMATON_OT_pick_path(bpy.types.Operator):
     """Select a folder using the file browser and save it as a relative path"""
     bl_idname = "automaton.pick_path"
@@ -843,7 +871,7 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
     bl_region_type = 'UI'
     bl_category = 'Automaton'
 
-    def draw_scripts_box(self, layout, scripts_dir, rules, title):
+    def draw_scripts_box(self, layout, context, scripts_dir, rules, title):
         """Helper to draw the execution box for a scripts directory."""
         py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
         if not py_files:
@@ -853,6 +881,9 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
         box.label(text=title, icon='FILE_FOLDER')
         
         col = box.column()
+        scene = context.scene
+        disabled_local = [d.trigger_id for d in scene.automaton_disabled_triggers]
+
         for py_file in sorted(py_files):
             script_box = col.box()
             full_path = os.path.join(scripts_dir, py_file)
@@ -866,14 +897,25 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
             active_triggers = [r for r in rules if r.script_file == py_file and getattr(r, 'enabled', True)]
             if active_triggers:
                 for r in active_triggers:
+                    trigger_id = f"{r.script_file}:{r.handler_type}"
+                    is_disabled = trigger_id in disabled_local
+                    
                     try:
                         trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
                     except (KeyError, AttributeError):
                         trigger_name = r.handler_type
                         
-                    trigger_row = script_box.row()
-                    trigger_row.alignment = 'LEFT'
-                    trigger_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
+                    trigger_row = script_box.row(align=True)
+                    
+                    # Local Blend File Toggle
+                    icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
+                    toggle_op = trigger_row.operator(AUTOMATON_OT_toggle_local_trigger.bl_idname, text="", icon=icon, emboss=False)
+                    toggle_op.trigger_id = trigger_id
+                    
+                    info_row = trigger_row.row()
+                    info_row.enabled = not is_disabled
+                    info_row.alignment = 'LEFT'
+                    info_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
         return True
 
     def draw(self, context):
@@ -914,6 +956,7 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                 
             scripts_dir = get_scripts_dir(folder)
             if scripts_dir and os.path.isdir(scripts_dir):
+                # Check for deeper subpath rules that should override/append the root rules
                 active_rules = []
                 best_sp_match_len = -1
                 best_sp = None
@@ -928,8 +971,6 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                             best_sp = sp
                             
                 if best_sp:
-                    # Logic to sync inherited rules in the background if they exist but don't match
-                    # (Usually handled in draw, but for run-script we check enabled states)
                     disabled_ids = [f"{r.script_file}:{r.handler_type}" for r in best_sp.inherited_rules if not r.enabled]
                     # Also check the temporary disabled list just in case UI hasn't synced yet
                     disabled_ids.extend([d.rule_id for d in best_sp.disabled_project_rules])
@@ -944,14 +985,14 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
                     active_rules = [r for r in folder.rules]
                 
                 title = folder.name if folder.name else (os.path.basename(scripts_dir) or scripts_dir)
-                if self.draw_scripts_box(layout, scripts_dir, active_rules, title):
+                if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
                     has_valid_scripts = True
                     
         # 2. Global Scripts (Only if no project match)
         if not matched_project and prefs.general_scripts_path:
             scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
             if scripts_dir and os.path.isdir(scripts_dir):
-                if self.draw_scripts_box(layout, scripts_dir, prefs.general_rules, f"Global: {os.path.basename(scripts_dir) or scripts_dir}"):
+                if self.draw_scripts_box(layout, context, scripts_dir, prefs.general_rules, f"Global: {os.path.basename(scripts_dir) or scripts_dir}"):
                     has_valid_scripts = True
 
         if len(prefs.folders) == 0 and not prefs.general_scripts_path:
@@ -969,10 +1010,20 @@ class AUTOMATON_PT_main_panel(bpy.types.Panel):
 
 def execute_triggers(scripts_dir, handler_name, rules_list):
     """Executes python scripts from the parsed JSON rules list"""
+    scene = bpy.context.scene
+    disabled_local_ids = []
+    if scene and hasattr(scene, "automaton_disabled_triggers"):
+        disabled_local_ids = [d.trigger_id for d in scene.automaton_disabled_triggers]
+
     for rule in rules_list:
         if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
             script_name = rule.get('script_file')
             if not script_name or script_name == 'NONE':
+                continue
+            
+            # Check local file override
+            trigger_id = f"{script_name}:{handler_name}"
+            if trigger_id in disabled_local_ids:
                 continue
                 
             filepath = os.path.join(scripts_dir, script_name)
@@ -1226,6 +1277,7 @@ classes = (
     AutomatonRule,
     AutomatonInheritedRule,
     AutomatonDisabledRule,
+    AutomatonLocalOverride,
     AutomatonSubpath,
     AutomatonFolder,
     AutomatonPreferences,
@@ -1237,6 +1289,7 @@ classes = (
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
     AUTOMATON_OT_toggle_subpath_override,
+    AUTOMATON_OT_toggle_local_trigger,
     AUTOMATON_OT_pick_path,
     AUTOMATON_PT_main_panel,
 )
@@ -1244,6 +1297,9 @@ classes = (
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
+    
+    bpy.types.Scene.automaton_disabled_triggers = bpy.props.CollectionProperty(type=AutomatonLocalOverride)
+    
     register_handlers()
     # Execute sync once shortly after addon loads
     bpy.app.timers.register(sync_ui_with_configs, first_interval=0.1)
@@ -1251,6 +1307,9 @@ def register():
 def unregister():
     if bpy.app.timers.is_registered(sync_ui_with_configs):
         bpy.app.timers.unregister(sync_ui_with_configs)
+    
+    del bpy.types.Scene.automaton_disabled_triggers
+    
     unregister_handlers()
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
