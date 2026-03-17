@@ -2,6 +2,7 @@ import bpy
 import os
 import traceback
 import json
+import fnmatch
 
 _is_loading_config = False
 
@@ -64,15 +65,15 @@ def sync_folder_subpaths(folder):
             if len(sp.inherited_rules) != len(folder.rules):
                 needs_sync = True
             else:
-                # Check if any individual properties (script/handler) don't match or order changed
+                # Check if any individual properties (script/handler/filter) don't match or order changed
                 for r, inh in zip(folder.rules, sp.inherited_rules):
-                    if r.script_file != inh.script_file or r.handler_type != inh.handler_type:
+                    if r.script_file != inh.script_file or r.handler_type != inh.handler_type or r.file_filter != inh.file_filter:
                         needs_sync = True
                         break
                         
             if needs_sync:
                 # Collect currently disabled rule IDs to preserve their state across syncs
-                current_disabled = [f"{inh.script_file}:{inh.handler_type}" for inh in sp.inherited_rules if not inh.enabled]
+                current_disabled = [f"{inh.script_file}:{inh.handler_type}:{inh.file_filter}" for inh in sp.inherited_rules if not inh.enabled]
                 current_disabled.extend([d.rule_id for d in sp.disabled_project_rules])
                 
                 sp.inherited_rules.clear()
@@ -80,8 +81,9 @@ def sync_folder_subpaths(folder):
                     inh = sp.inherited_rules.add()
                     inh.script_file = rule.script_file
                     inh.handler_type = rule.handler_type
+                    inh.file_filter = rule.file_filter
                     
-                    rule_id = f"{rule.script_file}:{rule.handler_type}"
+                    rule_id = f"{rule.script_file}:{rule.handler_type}:{rule.file_filter}"
                     
                     # Apply preserved disabled states correctly
                     if rule_id in current_disabled:
@@ -112,6 +114,7 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
         data["rules"].append({
             "script_file": rule.script_file,
             "handler_type": rule.handler_type,
+            "file_filter": rule.file_filter,
             "enabled": rule.enabled
         })
         
@@ -127,6 +130,7 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
                 sp_data["rules"].append({
                     "script_file": rule.script_file,
                     "handler_type": rule.handler_type,
+                    "file_filter": rule.file_filter,
                     "enabled": rule.enabled
                 })
             # Save inherited rule overrides (only if disabled)
@@ -135,6 +139,7 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
                     sp_data["inherited_overrides"].append({
                         "script_file": inh.script_file,
                         "handler_type": inh.handler_type,
+                        "file_filter": inh.file_filter,
                         "enabled": False
                     })
             data["subpaths"].append(sp_data)
@@ -176,6 +181,7 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                             r = sp.rules.add()
                             r.script_file = rule_item.get("script_file", "NONE")
                             r.handler_type = rule_item.get("handler_type", "load_post")
+                            r.file_filter = rule_item.get("file_filter", "")
                             r.enabled = rule_item.get("enabled", True)
                         
                         # Load inherited overrides
@@ -184,12 +190,13 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                         for over_item in sp_data.get("inherited_overrides", []):
                             if not over_item.get("enabled", True):
                                 d = sp.disabled_project_rules.add()
-                                d.rule_id = f"{over_item.get('script_file')}:{over_item.get('handler_type')}"
+                                d.rule_id = f"{over_item.get('script_file')}:{over_item.get('handler_type')}:{over_item.get('file_filter', '')}"
                             
             for item in rules_data:
                 rule = rules_collection.add()
                 rule.script_file = item.get("script_file", "NONE")
                 rule.handler_type = item.get("handler_type", "load_post")
+                rule.file_filter = item.get("file_filter", "")
                 rule.enabled = item.get("enabled", True)
         except Exception as e:
             print(f"Automaton: Error loading config from {scripts_dir}: {e}")
@@ -405,6 +412,12 @@ class AutomatonRule(bpy.types.PropertyGroup):
         ],
         update=trigger_save
     )
+    file_filter: bpy.props.StringProperty(
+        name="File Filter",
+        description="Optional pattern to restrict execution based on blend file name (e.g. *_rig.blend). Leave empty for all.",
+        default="",
+        update=trigger_save
+    )
     enabled: bpy.props.BoolProperty(
         name="Enabled",
         default=True,
@@ -415,6 +428,7 @@ class AutomatonInheritedRule(bpy.types.PropertyGroup):
     """A read-only representation of a project rule inherited by a subpath, with a toggle for overriding."""
     script_file: bpy.props.StringProperty()
     handler_type: bpy.props.StringProperty()
+    file_filter: bpy.props.StringProperty()
     enabled: bpy.props.BoolProperty(name="Enabled", default=True, update=trigger_save)
     is_inherited: bpy.props.BoolProperty(default=True)
 
@@ -562,6 +576,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     prop_row.enabled = rule.enabled
                     prop_row.prop(rule, "script_file", text="")
                     prop_row.prop(rule, "handler_type", text="")
+                    prop_row.prop(rule, "file_filter", text="", icon='FILTER')
                     
                     up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
                     up_op.folder_index = -1
@@ -655,6 +670,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     prop_row.enabled = rule.enabled
                     prop_row.prop(rule, "script_file", text="")
                     prop_row.prop(rule, "handler_type", text="")
+                    prop_row.prop(rule, "file_filter", text="", icon='FILTER')
                     
                     up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
                     up_op.folder_index = i
@@ -719,7 +735,9 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                                 info_row = r_row.row(align=True)
                                 info_row.enabled = inh_rule.enabled
                                 script_display = os.path.splitext(inh_rule.script_file)[0]
-                                info_row.label(text=f"{script_display} - {handler_label}")
+                                
+                                filter_text = f" [{inh_rule.file_filter}]" if inh_rule.file_filter else ""
+                                info_row.label(text=f"{script_display} - {handler_label}{filter_text}", icon='FILTER' if inh_rule.file_filter else 'NONE')
                                 
                         sp_box.separator()
                         sp_box.label(text="Additional Subpath Triggers:", icon='PLUS')
@@ -739,6 +757,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                             prop_row.enabled = rule.enabled
                             prop_row.prop(rule, "script_file", text="")
                             prop_row.prop(rule, "handler_type", text="")
+                            prop_row.prop(rule, "file_filter", text="", icon='FILTER')
                             
                             up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
                             up_op.folder_index = i
@@ -1145,13 +1164,16 @@ class AUTOMATON_PT_panel_base:
             active_triggers = [r for r in rules if r.script_file == py_file and getattr(r, 'enabled', True)]
             if active_triggers:
                 for r in active_triggers:
-                    trigger_id = f"{r.script_file}:{r.handler_type}"
+                    trigger_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}"
                     is_disabled = trigger_id in disabled_local
                     
                     try:
                         trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
                     except (KeyError, AttributeError):
                         trigger_name = r.handler_type
+                        
+                    if getattr(r, 'file_filter', ''):
+                        trigger_name += f" [{r.file_filter}]"
                         
                     trigger_row = script_box.row(align=True)
                     
@@ -1219,12 +1241,12 @@ class AUTOMATON_PT_panel_base:
                             best_sp = sp
                             
                 if best_sp:
-                    disabled_ids = [f"{r.script_file}:{r.handler_type}" for r in best_sp.inherited_rules if not r.enabled]
+                    disabled_ids = [f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}" for r in best_sp.inherited_rules if not r.enabled]
                     # Also check the temporary disabled list just in case UI hasn't synced yet
                     disabled_ids.extend([d.rule_id for d in best_sp.disabled_project_rules])
                     
                     for r in folder.rules:
-                        r_id = f"{r.script_file}:{r.handler_type}"
+                        r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}"
                         if r_id not in disabled_ids:
                             active_rules.append(r)
                     for r in best_sp.rules:
@@ -1286,6 +1308,9 @@ def execute_triggers(scripts_dir, handler_name, rules_list, project_name="", sub
     disabled_local_ids = []
     if scene and hasattr(scene, "automaton_disabled_triggers"):
         disabled_local_ids = [d.trigger_id for d in scene.automaton_disabled_triggers]
+        
+    current_file = bpy.data.filepath
+    current_filename = os.path.basename(current_file) if current_file else ""
 
     for rule in rules_list:
         if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
@@ -1293,8 +1318,14 @@ def execute_triggers(scripts_dir, handler_name, rules_list, project_name="", sub
             if not script_name or script_name == 'NONE':
                 continue
             
+            # Check file filter via fnmatch
+            file_filter = rule.get('file_filter', "")
+            if file_filter:
+                if not current_filename or not fnmatch.fnmatch(current_filename, file_filter):
+                    continue
+            
             # Check local file override
-            trigger_id = f"{script_name}:{handler_name}"
+            trigger_id = f"{script_name}:{handler_name}:{file_filter}"
             if trigger_id in disabled_local_ids:
                 continue
                 
@@ -1368,10 +1399,10 @@ def run_automated_scripts(handler_name):
                     if best_sp_data is not None:
                         # Fetch disabled state from the subpath JSON data
                         disabled_items = best_sp_data.get("inherited_overrides", [])
-                        disabled_ids = [f"{d.get('script_file')}:{d.get('handler_type')}" for d in disabled_items if not d.get('enabled', True)]
+                        disabled_ids = [f"{d.get('script_file')}:{d.get('handler_type')}:{d.get('file_filter', '')}" for d in disabled_items if not d.get('enabled', True)]
                         
                         for r in root_rules:
-                            r_id = f"{r.get('script_file')}:{r.get('handler_type')}"
+                            r_id = f"{r.get('script_file')}:{r.get('handler_type')}:{r.get('file_filter', '')}"
                             if r_id not in disabled_ids:
                                 rules_to_run.append(r)
                         rules_to_run.extend(best_sp_data.get("rules", []))
