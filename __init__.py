@@ -1204,6 +1204,17 @@ class AUTOMATON_PT_panel_base:
         if not py_files:
             return False
             
+        # Filter files: only show scripts that are part of the current subpath's rules
+        # We don't check for specific trigger matching or file patterns, just the subpath association.
+        valid_scripts = {}
+        for py_file in py_files:
+            script_rules = [r for r in rules if r.script_file == py_file]
+            if script_rules:
+                valid_scripts[py_file] = script_rules
+
+        if not valid_scripts:
+            return False
+            
         box = layout.box()
         box.label(text=title, icon='FILE_FOLDER')
         
@@ -1211,7 +1222,7 @@ class AUTOMATON_PT_panel_base:
         scene = context.scene
         disabled_local = [d.trigger_id for d in scene.automaton_disabled_triggers]
 
-        for py_file in sorted(py_files):
+        for py_file in sorted(valid_scripts.keys()):
             script_box = col.box()
             full_path = os.path.join(scripts_dir, py_file)
             display_name = os.path.splitext(py_file)[0]
@@ -1220,35 +1231,34 @@ class AUTOMATON_PT_panel_base:
             op = script_box.operator(AUTOMATON_OT_run_script.bl_idname, text=display_name, icon='PLAY')
             op.filepath = full_path
             
-            # Look up active triggers
-            active_triggers = [r for r in rules if r.script_file == py_file and getattr(r, 'enabled', True)]
-            if active_triggers:
-                for r in active_triggers:
-                    trigger_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
+            # Look up active triggers to display them under the script button
+            active_triggers = [r for r in valid_scripts[py_file] if getattr(r, 'enabled', True)]
+            for r in active_triggers:
+                trigger_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
+                
+                is_disabled = trigger_id in disabled_local
+                
+                try:
+                    trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
+                except (KeyError, AttributeError):
+                    trigger_name = r.handler_type
                     
-                    is_disabled = trigger_id in disabled_local
+                if getattr(r, 'file_filter', ''):
+                    trigger_name += f" [In: {r.file_filter}]"
+                if getattr(r, 'file_exclude', ''):
+                    trigger_name += f" [Ex: {r.file_exclude}]"
                     
-                    try:
-                        trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
-                    except (KeyError, AttributeError):
-                        trigger_name = r.handler_type
-                        
-                    if getattr(r, 'file_filter', ''):
-                        trigger_name += f" [In: {r.file_filter}]"
-                    if getattr(r, 'file_exclude', ''):
-                        trigger_name += f" [Ex: {r.file_exclude}]"
-                        
-                    trigger_row = script_box.row(align=True)
-                    
-                    # Local Blend File Toggle
-                    icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
-                    toggle_op = trigger_row.operator(AUTOMATON_OT_toggle_local_trigger.bl_idname, text="", icon=icon, emboss=False)
-                    toggle_op.trigger_id = trigger_id
-                    
-                    info_row = trigger_row.row()
-                    info_row.enabled = not is_disabled
-                    info_row.alignment = 'LEFT'
-                    info_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
+                trigger_row = script_box.row(align=True)
+                
+                # Local Blend File Toggle
+                icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
+                toggle_op = trigger_row.operator(AUTOMATON_OT_toggle_local_trigger.bl_idname, text="", icon=icon, emboss=False)
+                toggle_op.trigger_id = trigger_id
+                
+                info_row = trigger_row.row()
+                info_row.enabled = not is_disabled
+                info_row.alignment = 'LEFT'
+                info_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
         return True
 
     def draw(self, context):
