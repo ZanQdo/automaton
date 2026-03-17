@@ -64,7 +64,7 @@ def sync_folder_subpaths(folder):
             if len(sp.inherited_rules) != len(folder.rules):
                 needs_sync = True
             else:
-                # Check if any individual properties (script/handler) don't match
+                # Check if any individual properties (script/handler) don't match or order changed
                 for r, inh in zip(folder.rules, sp.inherited_rules):
                     if r.script_file != inh.script_file or r.handler_type != inh.handler_type:
                         needs_sync = True
@@ -75,13 +75,8 @@ def sync_folder_subpaths(folder):
                 current_disabled = [f"{inh.script_file}:{inh.handler_type}" for inh in sp.inherited_rules if not inh.enabled]
                 current_disabled.extend([d.rule_id for d in sp.disabled_project_rules])
                 
-                # If lengths are the same, it means a rule was modified inline. 
-                # We can safely track and preserve by index.
-                preserve_by_index = len(sp.inherited_rules) == len(folder.rules)
-                old_states = [inh.enabled for inh in sp.inherited_rules]
-                
                 sp.inherited_rules.clear()
-                for idx, rule in enumerate(folder.rules):
+                for rule in folder.rules:
                     inh = sp.inherited_rules.add()
                     inh.script_file = rule.script_file
                     inh.handler_type = rule.handler_type
@@ -89,12 +84,10 @@ def sync_folder_subpaths(folder):
                     rule_id = f"{rule.script_file}:{rule.handler_type}"
                     
                     # Apply preserved disabled states correctly
-                    if rule_id in [d.rule_id for d in sp.disabled_project_rules]:
+                    if rule_id in current_disabled:
                         inh.enabled = False
-                    elif preserve_by_index:
-                        inh.enabled = old_states[idx]
-                    elif rule_id in current_disabled:
-                        inh.enabled = False
+                    else:
+                        inh.enabled = True
                         
                 sp.disabled_project_rules.clear() # List no longer needed after sync
     finally:
@@ -570,6 +563,18 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     prop_row.prop(rule, "script_file", text="")
                     prop_row.prop(rule, "handler_type", text="")
                     
+                    up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
+                    up_op.folder_index = -1
+                    up_op.subpath_index = -1
+                    up_op.rule_index = j
+                    up_op.direction = 'UP'
+                    
+                    down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
+                    down_op.folder_index = -1
+                    down_op.subpath_index = -1
+                    down_op.rule_index = j
+                    down_op.direction = 'DOWN'
+                    
                     rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
                     rm_rule_op.folder_index = -1
                     rm_rule_op.subpath_index = -1
@@ -651,6 +656,18 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     prop_row.prop(rule, "script_file", text="")
                     prop_row.prop(rule, "handler_type", text="")
                     
+                    up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
+                    up_op.folder_index = i
+                    up_op.subpath_index = -1
+                    up_op.rule_index = j
+                    up_op.direction = 'UP'
+                    
+                    down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
+                    down_op.folder_index = i
+                    down_op.subpath_index = -1
+                    down_op.rule_index = j
+                    down_op.direction = 'DOWN'
+                    
                     rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
                     rm_rule_op.folder_index = i
                     rm_rule_op.subpath_index = -1
@@ -722,6 +739,18 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                             prop_row.enabled = rule.enabled
                             prop_row.prop(rule, "script_file", text="")
                             prop_row.prop(rule, "handler_type", text="")
+                            
+                            up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
+                            up_op.folder_index = i
+                            up_op.subpath_index = k
+                            up_op.rule_index = j
+                            up_op.direction = 'UP'
+                            
+                            down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
+                            down_op.folder_index = i
+                            down_op.subpath_index = k
+                            down_op.rule_index = j
+                            down_op.direction = 'DOWN'
                             
                             rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
                             rm_rule_op.folder_index = i
@@ -883,6 +912,45 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
             else:
                 folder.subpaths[self.subpath_index].rules.remove(self.rule_index)
             save_config(context, folder)
+        return {'FINISHED'}
+
+
+class AUTOMATON_OT_move_rule(bpy.types.Operator):
+    """Move a rule up or down in the execution order"""
+    bl_idname = "automaton.move_rule"
+    bl_label = "Move Rule"
+    
+    folder_index: bpy.props.IntProperty(default=-1)
+    subpath_index: bpy.props.IntProperty(default=-1)
+    rule_index: bpy.props.IntProperty()
+    direction: bpy.props.EnumProperty(items=[('UP', 'Up', ''), ('DOWN', 'Down', '')])
+    
+    def execute(self, context):
+        prefs = context.preferences.addons.get(__package__)
+        if not prefs:
+            return {'CANCELLED'}
+        prefs = prefs.preferences
+        
+        if self.folder_index == -1:
+            collection = prefs.general_rules
+        else:
+            folder = prefs.folders[self.folder_index]
+            if self.subpath_index == -1:
+                collection = folder.rules
+            else:
+                collection = folder.subpaths[self.subpath_index].rules
+                
+        new_index = self.rule_index - 1 if self.direction == 'UP' else self.rule_index + 1
+        
+        if 0 <= new_index < len(collection):
+            collection.move(self.rule_index, new_index)
+            
+            # Save configuration to apply sorting
+            if self.folder_index == -1:
+                save_general_config(context, prefs)
+            else:
+                save_config(context, folder)
+                
         return {'FINISHED'}
 
 
@@ -1491,6 +1559,7 @@ classes = (
     AUTOMATON_OT_remove_subpath,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_remove_rule,
+    AUTOMATON_OT_move_rule,
     AUTOMATON_OT_toggle_rule,
     AUTOMATON_OT_clear_string,
     AUTOMATON_OT_toggle_local_trigger,
