@@ -613,7 +613,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     prop_row.prop(rule, "script_file", text="")
                     prop_row.prop(rule, "handler_type", text="")
                     prop_row.prop(rule, "file_filter", text="", icon='FILTER')
-                    prop_row.prop(rule, "file_exclude", text="", icon='ERROR')
+                    prop_row.prop(rule, "file_exclude", text="", icon='FILTER')
                     
                     up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
                     up_op.folder_index = -1
@@ -714,7 +714,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     prop_row.prop(rule, "script_file", text="")
                     prop_row.prop(rule, "handler_type", text="")
                     prop_row.prop(rule, "file_filter", text="", icon='FILTER')
-                    prop_row.prop(rule, "file_exclude", text="", icon='ERROR')
+                    prop_row.prop(rule, "file_exclude", text="", icon='FILTER')
                     
                     up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
                     up_op.folder_index = i
@@ -787,7 +787,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                                 prop_row.column().label(text=script_display)
                                 prop_row.column().label(text=handler_label)
                                 prop_row.column().label(text=inh_rule.file_filter, icon='FILTER' if inh_rule.file_filter else 'NONE')
-                                prop_row.column().label(text=inh_rule.file_exclude, icon='ERROR' if inh_rule.file_exclude else 'NONE')
+                                prop_row.column().label(text=inh_rule.file_exclude, icon='FILTER' if inh_rule.file_exclude else 'NONE')
                                 
                                 # Padding to match the width of Up/Down/Remove operator buttons on normal rules
                                 r_row.label(text="", icon='BLANK1')
@@ -816,7 +816,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                             prop_row.prop(rule, "script_file", text="")
                             prop_row.prop(rule, "handler_type", text="")
                             prop_row.prop(rule, "file_filter", text="", icon='FILTER')
-                            prop_row.prop(rule, "file_exclude", text="", icon='ERROR')
+                            prop_row.prop(rule, "file_exclude", text="", icon='FILTER')
                             
                             up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
                             up_op.folder_index = i
