@@ -504,6 +504,23 @@ class AutomatonFolder(bpy.types.PropertyGroup):
 #    Add-on Preferences
 # ------------------------------------------------------------------------
 
+def draw_rule_headers(layout):
+    """Helper function to draw spreadsheet-style column headers for triggers."""
+    h_row = layout.row(align=True)
+    # Checkbox spacer
+    h_row.label(text="", icon='BLANK1')
+    
+    prop_h = h_row.row(align=True)
+    prop_h.column().label(text="Script")
+    prop_h.column().label(text="Trigger")
+    prop_h.column().label(text="Include Pattern")
+    prop_h.column().label(text="Exclude Pattern")
+    
+    # Operator buttons spacers (Up, Down, Remove)
+    h_row.label(text="", icon='BLANK1')
+    h_row.label(text="", icon='BLANK1')
+    h_row.label(text="", icon='BLANK1')
+
 class AutomatonPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
     
@@ -562,7 +579,8 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         
         if self.general_expanded:
             inner_box = box.box()
-            inner_box.label(text="Applies to any blend file that does not match a configured project below.", icon='INFO')
+            gen_col = inner_box.column(align=True)
+            gen_col.label(text="Applies to any blend file that does not match a configured project below.", icon='INFO')
             
             gen_split = inner_box.split(factor=0.3)
             gen_split.label(text="Scripts Directory:")
@@ -578,6 +596,8 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 inner_box.separator()
                 if len(self.general_rules) == 0:
                     inner_box.label(text="No global triggers set.", icon='INFO')
+                else:
+                    draw_rule_headers(inner_box)
                     
                 for j, rule in enumerate(self.general_rules):
                     r_row = inner_box.row(align=True)
@@ -677,6 +697,8 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                 
                 if len(folder.rules) == 0:
                     inner_box.label(text="No root triggers set.", icon='INFO')
+                else:
+                    draw_rule_headers(inner_box)
                     
                 for j, rule in enumerate(folder.rules):
                     r_row = inner_box.row(align=True)
@@ -739,6 +761,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                         # Display Inherited Project Rules
                         if len(folder.rules) > 0:
                             sp_box.label(text="Inherited Project Triggers:", icon='LIBRARY_DATA_DIRECT')
+                            draw_rule_headers(sp_box)
                             
                             for j, inh_rule in enumerate(sp.inherited_rules):
                                 r_row = sp_box.row(align=True)
@@ -755,23 +778,30 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                                     handler_label = AutomatonRule.bl_rna.properties['handler_type'].enum_items[inh_rule.handler_type].name
                                 except: pass
                                 
-                                info_row = r_row.row(align=True)
-                                info_row.enabled = inh_rule.enabled
+                                prop_row = r_row.row(align=True)
+                                prop_row.enabled = inh_rule.enabled
+                                
                                 script_display = os.path.splitext(inh_rule.script_file)[0]
                                 
-                                filter_text = ""
-                                if inh_rule.file_filter:
-                                    filter_text += f" [In: {inh_rule.file_filter}]"
-                                if inh_rule.file_exclude:
-                                    filter_text += f" [Ex: {inh_rule.file_exclude}]"
-                                    
-                                info_row.label(text=f"{script_display} - {handler_label}{filter_text}", icon='FILTER' if (inh_rule.file_filter or inh_rule.file_exclude) else 'NONE')
+                                # Use columns to mimic the stretching of normal properties so it perfectly aligns with header
+                                prop_row.column().label(text=script_display)
+                                prop_row.column().label(text=handler_label)
+                                prop_row.column().label(text=inh_rule.file_filter, icon='FILTER' if inh_rule.file_filter else 'NONE')
+                                prop_row.column().label(text=inh_rule.file_exclude, icon='ERROR' if inh_rule.file_exclude else 'NONE')
+                                
+                                # Padding to match the width of Up/Down/Remove operator buttons on normal rules
+                                r_row.label(text="", icon='BLANK1')
+                                r_row.label(text="", icon='BLANK1')
+                                r_row.label(text="", icon='BLANK1')
                                 
                         sp_box.separator()
                         sp_box.label(text="Additional Subpath Triggers:", icon='PLUS')
                         
                         if len(sp.rules) == 0:
                             sp_box.label(text="No additional triggers set.", icon='INFO')
+                        else:
+                            draw_rule_headers(sp_box)
+                            
                         for j, rule in enumerate(sp.rules):
                             r_row = sp_box.row(align=True)
                             icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
