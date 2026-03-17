@@ -783,7 +783,11 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
         
         try:
             with open(self.filepath, 'r', encoding='utf-8') as file:
-                exec(compile(file.read(), self.filepath, 'exec'), globals())
+                script_globals = globals().copy()
+                script_globals["AUTOMATON_TRIGGER"] = "manual_run"
+                script_globals["AUTOMATON_PROJECT"] = ""
+                script_globals["AUTOMATON_SUBPATH"] = ""
+                exec(compile(file.read(), self.filepath, 'exec'), script_globals)
             self.report({'INFO'}, f"Successfully ran: {os.path.basename(self.filepath)}")
         except Exception as e:
             self.report({'ERROR'}, f"Failed to run script: {e}")
@@ -1276,7 +1280,7 @@ class AUTOMATON_PT_vse_panel(AUTOMATON_PT_panel_base, bpy.types.Panel):
 #    App Handlers logic
 # ------------------------------------------------------------------------
 
-def execute_triggers(scripts_dir, handler_name, rules_list):
+def execute_triggers(scripts_dir, handler_name, rules_list, project_name="", subpath=""):
     """Executes python scripts from the parsed JSON rules list"""
     scene = bpy.context.scene
     disabled_local_ids = []
@@ -1298,7 +1302,11 @@ def execute_triggers(scripts_dir, handler_name, rules_list):
             if os.path.exists(filepath):
                 try:
                     with open(filepath, 'r', encoding='utf-8') as f:
-                        exec(compile(f.read(), filepath, 'exec'), globals())
+                        script_globals = globals().copy()
+                        script_globals["AUTOMATON_TRIGGER"] = handler_name
+                        script_globals["AUTOMATON_PROJECT"] = project_name
+                        script_globals["AUTOMATON_SUBPATH"] = subpath
+                        exec(compile(f.read(), filepath, 'exec'), script_globals)
                 except Exception as e:
                     print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
                     traceback.print_exc()
@@ -1370,7 +1378,13 @@ def run_automated_scripts(handler_name):
                     else:
                         rules_to_run = root_rules
                         
-                    execute_triggers(scripts_dir, handler_name, rules_to_run)
+                    execute_triggers(
+                        scripts_dir, 
+                        handler_name, 
+                        rules_to_run, 
+                        project_name=folder.name, 
+                        subpath=best_sp_data.get("rel_path", "") if best_sp_data else ""
+                    )
             
     # 2. Evaluate Global Rules (Only if no project matched)
     if not matched_project and prefs.general_scripts_path:
@@ -1382,7 +1396,7 @@ def run_automated_scripts(handler_name):
                     with open(config_path, 'r', encoding='utf-8') as f:
                         data = json.load(f)
                     rules_to_run = data if isinstance(data, list) else data.get("rules", [])
-                    execute_triggers(scripts_dir, handler_name, rules_to_run)
+                    execute_triggers(scripts_dir, handler_name, rules_to_run, project_name="GLOBAL", subpath="")
                 except: pass
 
 # We use generic *args and **kwargs to safely wrap handlers that pass different arguments
