@@ -267,11 +267,11 @@ class AutomatonFolder(bpy.types.PropertyGroup):
 
 
 # ------------------------------------------------------------------------
-#    Add-on Preferences
+#    UI Drawing Helpers
 # ------------------------------------------------------------------------
 
 def draw_rule_headers(layout):
-    """Helper function to draw spreadsheet-style column headers for triggers."""
+    """Draw spreadsheet-style column headers for triggers."""
     h_row = layout.row(align=True)
     h_row.label(text="", icon='BLANK1')
     
@@ -284,6 +284,65 @@ def draw_rule_headers(layout):
     h_row.label(text="", icon='BLANK1')
     h_row.label(text="", icon='BLANK1')
     h_row.label(text="", icon='BLANK1')
+
+def draw_rule_row(layout, rule, index, folder_idx=-1, subpath_idx=-1, is_inherited=False):
+    """Centralized function to draw a single rule row, eliminating redundant code."""
+    r_row = layout.row(align=True)
+    icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
+    
+    toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
+    toggle_op.folder_index = folder_idx
+    toggle_op.subpath_index = subpath_idx
+    toggle_op.rule_index = index
+    toggle_op.is_inherited = is_inherited
+    
+    prop_row = r_row.row(align=True)
+    prop_row.enabled = rule.enabled
+    
+    if is_inherited:
+        # Static display for inherited rules (cannot edit fields, only toggle visibility)
+        script_display = os.path.splitext(rule.script_file)[0]
+        handler_label = rule.handler_type
+        try:
+            handler_label = AutomatonRule.bl_rna.properties['handler_type'].enum_items[rule.handler_type].name
+        except: pass
+        
+        prop_row.column().label(text=script_display)
+        prop_row.column().label(text=handler_label)
+        prop_row.column().label(text=rule.file_filter, icon='FILTER' if rule.file_filter else 'NONE')
+        prop_row.column().label(text=rule.file_exclude, icon='FILTER' if rule.file_exclude else 'NONE')
+        
+        # Blank space to align with edit buttons
+        r_row.label(text="", icon='BLANK1')
+        r_row.label(text="", icon='BLANK1')
+        r_row.label(text="", icon='BLANK1')
+    else:
+        # Editable fields for local rules
+        prop_row.prop(rule, "script_file", text="")
+        prop_row.prop(rule, "handler_type", text="")
+        prop_row.prop(rule, "file_filter", text="", icon='FILTER')
+        prop_row.prop(rule, "file_exclude", text="", icon='FILTER')
+        
+        up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
+        up_op.folder_index = folder_idx
+        up_op.subpath_index = subpath_idx
+        up_op.rule_index = index
+        up_op.direction = 'UP'
+        
+        down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
+        down_op.folder_index = folder_idx
+        down_op.subpath_index = subpath_idx
+        down_op.rule_index = index
+        down_op.direction = 'DOWN'
+        
+        rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
+        rm_rule_op.folder_index = folder_idx
+        rm_rule_op.subpath_index = subpath_idx
+        rm_rule_op.rule_index = index
+
+# ------------------------------------------------------------------------
+#    Add-on Preferences
+# ------------------------------------------------------------------------
 
 class AutomatonPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
@@ -322,82 +381,64 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
     def draw(self, context):
         layout = self.layout
         
+        self.draw_general_settings(layout)
+        layout.separator()
+        self.draw_global_config(layout)
+        layout.separator()
+        self.draw_project_configs(layout)
+
+    def draw_general_settings(self, layout):
         box = layout.box()
         box.label(text="General Settings", icon='PREFERENCES')
-        row = box.row(align=True)
-        row.prop(self, "panel_tab_name")
-        row = box.row()
-        row.prop(self, "show_in_view3d")
-        row.prop(self, "show_in_vse")
         
-        layout.separator()
+        # Using property split makes standard settings look much cleaner
+        col = box.column()
+        col.use_property_split = True
+        col.use_property_decorate = False
         
+        col.prop(self, "panel_tab_name")
+        col.prop(self, "show_in_view3d")
+        col.prop(self, "show_in_vse")
+
+    def draw_global_config(self, layout):
         box = layout.box()
         row = box.row(align=True)
         row.prop(self, "general_expanded", icon='TRIA_DOWN' if self.general_expanded else 'TRIA_RIGHT', text="", emboss=False)
         row.label(text="Global Configuration")
         
-        if self.general_expanded:
-            inner_box = box.box()
-            gen_col = inner_box.column(align=True)
-            gen_col.label(text="Applies to any blend file that does not match a configured project below.", icon='INFO')
+        if not self.general_expanded:
+            return
             
-            gen_split = inner_box.split(factor=0.3)
-            gen_split.label(text="Scripts Directory:")
-            gen_row = gen_split.row(align=True)
-            gen_row.prop(self, "general_scripts_path", text="")
-            clear_gen_op = gen_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
-            clear_gen_op.target = "general_scripts_path"
-            
-            scripts_dir = bpy.path.abspath(self.general_scripts_path) if self.general_scripts_path else ""
-            if not scripts_dir or not os.path.isdir(scripts_dir):
-                inner_box.label(text="Please select a valid directory.", icon='ERROR')
-            else:
-                inner_box.separator()
-                if len(self.general_rules) == 0:
-                    inner_box.label(text="No global triggers set.", icon='INFO')
-                else:
-                    draw_rule_headers(inner_box)
-                    
-                for j, rule in enumerate(self.general_rules):
-                    r_row = inner_box.row(align=True)
-                    icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
-                    toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
-                    toggle_op.folder_index = -1
-                    toggle_op.subpath_index = -1
-                    toggle_op.rule_index = j
-                    toggle_op.is_inherited = False
-                    
-                    prop_row = r_row.row(align=True)
-                    prop_row.enabled = rule.enabled
-                    prop_row.prop(rule, "script_file", text="")
-                    prop_row.prop(rule, "handler_type", text="")
-                    prop_row.prop(rule, "file_filter", text="", icon='FILTER')
-                    prop_row.prop(rule, "file_exclude", text="", icon='FILTER')
-                    
-                    up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
-                    up_op.folder_index = -1
-                    up_op.subpath_index = -1
-                    up_op.rule_index = j
-                    up_op.direction = 'UP'
-                    
-                    down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
-                    down_op.folder_index = -1
-                    down_op.subpath_index = -1
-                    up_op.rule_index = j
-                    down_op.direction = 'DOWN'
-                    
-                    rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
-                    rm_rule_op.folder_index = -1
-                    rm_rule_op.subpath_index = -1
-                    rm_rule_op.rule_index = j
-                    
-                add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Global Trigger", icon='ADD')
-                add_rule_op.folder_index = -1
-                add_rule_op.subpath_index = -1
-                
-        layout.separator()
+        inner_box = box.box()
+        gen_col = inner_box.column(align=True)
+        gen_col.label(text="Applies to any blend file that does not match a configured project below.", icon='INFO')
         
+        gen_split = inner_box.split(factor=0.3)
+        gen_split.label(text="Scripts Directory:")
+        gen_row = gen_split.row(align=True)
+        gen_row.prop(self, "general_scripts_path", text="")
+        clear_gen_op = gen_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
+        clear_gen_op.target = "general_scripts_path"
+        
+        scripts_dir = bpy.path.abspath(self.general_scripts_path) if self.general_scripts_path else ""
+        if not scripts_dir or not os.path.isdir(scripts_dir):
+            inner_box.label(text="Please select a valid directory.", icon='ERROR')
+            return
+            
+        inner_box.separator()
+        if len(self.general_rules) == 0:
+            inner_box.label(text="No global triggers set.", icon='INFO')
+        else:
+            draw_rule_headers(inner_box)
+            
+        for j, rule in enumerate(self.general_rules):
+            draw_rule_row(inner_box, rule, j, folder_idx=-1, subpath_idx=-1)
+            
+        add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Global Trigger", icon='ADD')
+        add_rule_op.folder_index = -1
+        add_rule_op.subpath_index = -1
+
+    def draw_project_configs(self, layout):
         proj_col = layout.column(align=True)
         proj_col.label(text="Project Configurations:")
         proj_col.label(text="Triggers that apply only to blend files saved within a project's root folder.", icon='INFO')
@@ -411,7 +452,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             
         for i, folder in enumerate(self.folders):
             box = layout.box()
-            
             row = box.row(align=True)
             row.prop(folder, "expanded", icon='TRIA_DOWN' if folder.expanded else 'TRIA_RIGHT', text="", emboss=False)
             row.prop(folder, "name", text="")
@@ -420,180 +460,105 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             remove_op.index = i
             
             if folder.expanded:
-                inner_box = box.box()
+                self.draw_single_project(box, folder, i)
+
+    def draw_single_project(self, box, folder, folder_idx):
+        inner_box = box.box()
+        
+        # Path Configuration
+        root_split = inner_box.split(factor=0.3)
+        root_split.label(text="Project Root:")
+        root_row = root_split.row(align=True)
+        root_row.prop(folder, "project_root", text="")
+        clear_root_op = root_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
+        clear_root_op.target = "project_root"
+        clear_root_op.folder_index = folder_idx
+        
+        path_split = inner_box.split(factor=0.3)
+        path_split.label(text="Scripts Sub-path:")
+        path_row = path_split.row(align=True)
+        path_row.prop(folder, "scripts_rel_path", text="")
+        pick_op = path_row.operator("automaton.pick_path", icon='FILE_FOLDER', text="")
+        pick_op.folder_index = folder_idx
+        pick_op.subpath_index = -1
+        clear_path_op = path_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
+        clear_path_op.target = "scripts_rel_path"
+        clear_path_op.folder_index = folder_idx
+        
+        scripts_dir = core.get_scripts_dir(folder)
+        if not scripts_dir or not os.path.isdir(scripts_dir):
+            inner_box.label(text="Valid folder not found at combined path.", icon='ERROR')
+            return
+            
+        inner_box.separator()
+        
+        # Project Root Triggers
+        root_col = inner_box.column(align=True)
+        root_col.label(text="Project Triggers:")
+        root_col.label(text="Default scripts to run for this project. They are inherited by Subpaths.", icon='INFO')
+        
+        if len(folder.rules) == 0:
+            inner_box.label(text="No root triggers set.", icon='INFO')
+        else:
+            draw_rule_headers(inner_box)
+            
+        for j, rule in enumerate(folder.rules):
+            draw_rule_row(inner_box, rule, j, folder_idx=folder_idx, subpath_idx=-1)
+            
+        add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Project Trigger", icon='ADD')
+        add_rule_op.folder_index = folder_idx
+        add_rule_op.subpath_index = -1
+        
+        inner_box.separator()
+        
+        # Subpath Triggers
+        sp_col = inner_box.column(align=True)
+        sp_col.label(text="Subpath Triggers:")
+        sp_col.label(text="Triggers defined here append to the project rules. Inherited rules can be disabled.", icon='INFO')
+        
+        for k, sp in enumerate(folder.subpaths):
+            self.draw_subpath(inner_box, folder, sp, folder_idx, k)
                 
-                root_split = inner_box.split(factor=0.3)
-                root_split.label(text="Project Root:")
-                root_row = root_split.row(align=True)
-                root_row.prop(folder, "project_root", text="")
-                clear_root_op = root_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
-                clear_root_op.target = "project_root"
-                clear_root_op.folder_index = i
+        add_sp_op = inner_box.operator(AUTOMATON_OT_add_subpath.bl_idname, text="Add Subpath", icon='PLUS')
+        add_sp_op.folder_index = folder_idx
+
+    def draw_subpath(self, layout, folder, sp, folder_idx, subpath_idx):
+        sp_box = layout.box()
+        sp_row = sp_box.row(align=True)
+        sp_row.prop(sp, "expanded", icon='TRIA_DOWN' if sp.expanded else 'TRIA_RIGHT', text="", emboss=False)
+        sp_row.prop(sp, "rel_path", text="")
+        
+        pick_sp_op = sp_row.operator(AUTOMATON_OT_pick_path.bl_idname, icon='FILE_FOLDER', text="")
+        pick_sp_op.folder_index = folder_idx
+        pick_sp_op.subpath_index = subpath_idx
+        
+        rm_sp_op = sp_row.operator(AUTOMATON_OT_remove_subpath.bl_idname, text="", icon='X')
+        rm_sp_op.folder_index = folder_idx
+        rm_sp_op.subpath_index = subpath_idx
+        
+        if not sp.expanded:
+            return
+            
+        if len(folder.rules) > 0:
+            sp_box.label(text="Inherited Project Triggers:", icon='LIBRARY_DATA_DIRECT')
+            draw_rule_headers(sp_box)
+            for j, inh_rule in enumerate(sp.inherited_rules):
+                draw_rule_row(sp_box, inh_rule, j, folder_idx=folder_idx, subpath_idx=subpath_idx, is_inherited=True)
                 
-                path_split = inner_box.split(factor=0.3)
-                path_split.label(text="Scripts Sub-path:")
-                path_row = path_split.row(align=True)
-                path_row.prop(folder, "scripts_rel_path", text="")
-                pick_op = path_row.operator("automaton.pick_path", icon='FILE_FOLDER', text="")
-                pick_op.folder_index = i
-                pick_op.subpath_index = -1
-                clear_path_op = path_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
-                clear_path_op.target = "scripts_rel_path"
-                clear_path_op.folder_index = i
-                
-                scripts_dir = core.get_scripts_dir(folder)
-                
-                if not scripts_dir or not os.path.isdir(scripts_dir):
-                    inner_box.label(text="Valid folder not found at combined path.", icon='ERROR')
-                    continue
-                    
-                inner_box.separator()
-                
-                root_col = inner_box.column(align=True)
-                root_col.label(text="Project Triggers:")
-                root_col.label(text="Default scripts to run for this project. They are inherited by Subpaths.", icon='INFO')
-                
-                if len(folder.rules) == 0:
-                    inner_box.label(text="No root triggers set.", icon='INFO')
-                else:
-                    draw_rule_headers(inner_box)
-                    
-                for j, rule in enumerate(folder.rules):
-                    r_row = inner_box.row(align=True)
-                    icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
-                    toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
-                    toggle_op.folder_index = i
-                    toggle_op.subpath_index = -1
-                    toggle_op.rule_index = j
-                    toggle_op.is_inherited = False
-                    
-                    prop_row = r_row.row(align=True)
-                    prop_row.enabled = rule.enabled
-                    prop_row.prop(rule, "script_file", text="")
-                    prop_row.prop(rule, "handler_type", text="")
-                    prop_row.prop(rule, "file_filter", text="", icon='FILTER')
-                    prop_row.prop(rule, "file_exclude", text="", icon='FILTER')
-                    
-                    up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
-                    up_op.folder_index = i
-                    up_op.subpath_index = -1
-                    up_op.rule_index = j
-                    up_op.direction = 'UP'
-                    
-                    down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
-                    down_op.folder_index = i
-                    down_op.subpath_index = -1
-                    down_op.rule_index = j
-                    down_op.direction = 'DOWN'
-                    
-                    rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
-                    rm_rule_op.folder_index = i
-                    rm_rule_op.subpath_index = -1
-                    rm_rule_op.rule_index = j
-                    
-                add_rule_op = inner_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Project Trigger", icon='ADD')
-                add_rule_op.folder_index = i
-                add_rule_op.subpath_index = -1
-                
-                inner_box.separator()
-                sp_col = inner_box.column(align=True)
-                sp_col.label(text="Subpath Triggers:")
-                sp_col.label(text="Triggers defined here append to the project rules. Inherited rules can be disabled.", icon='INFO')
-                
-                for k, sp in enumerate(folder.subpaths):
-                    sp_box = inner_box.box()
-                    sp_row = sp_box.row(align=True)
-                    sp_row.prop(sp, "expanded", icon='TRIA_DOWN' if sp.expanded else 'TRIA_RIGHT', text="", emboss=False)
-                    sp_row.prop(sp, "rel_path", text="")
-                    
-                    pick_sp_op = sp_row.operator(AUTOMATON_OT_pick_path.bl_idname, icon='FILE_FOLDER', text="")
-                    pick_sp_op.folder_index = i
-                    pick_sp_op.subpath_index = k
-                    
-                    rm_sp_op = sp_row.operator(AUTOMATON_OT_remove_subpath.bl_idname, text="", icon='X')
-                    rm_sp_op.folder_index = i
-                    rm_sp_op.subpath_index = k
-                    
-                    if sp.expanded:
-                        if len(folder.rules) > 0:
-                            sp_box.label(text="Inherited Project Triggers:", icon='LIBRARY_DATA_DIRECT')
-                            draw_rule_headers(sp_box)
-                            
-                            for j, inh_rule in enumerate(sp.inherited_rules):
-                                r_row = sp_box.row(align=True)
-                                icon = 'CHECKBOX_HLT' if inh_rule.enabled else 'CHECKBOX_DEHLT'
-                                toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
-                                toggle_op.folder_index = i
-                                toggle_op.subpath_index = k
-                                toggle_op.rule_index = j
-                                toggle_op.is_inherited = True
-                                
-                                handler_label = inh_rule.handler_type
-                                try:
-                                    handler_label = AutomatonRule.bl_rna.properties['handler_type'].enum_items[inh_rule.handler_type].name
-                                except: pass
-                                
-                                prop_row = r_row.row(align=True)
-                                prop_row.enabled = inh_rule.enabled
-                                
-                                script_display = os.path.splitext(inh_rule.script_file)[0]
-                                
-                                prop_row.column().label(text=script_display)
-                                prop_row.column().label(text=handler_label)
-                                prop_row.column().label(text=inh_rule.file_filter, icon='FILTER' if inh_rule.file_filter else 'NONE')
-                                prop_row.column().label(text=inh_rule.file_exclude, icon='FILTER' if inh_rule.file_exclude else 'NONE')
-                                
-                                r_row.label(text="", icon='BLANK1')
-                                r_row.label(text="", icon='BLANK1')
-                                r_row.label(text="", icon='BLANK1')
-                                
-                        sp_box.separator()
-                        sp_box.label(text="Additional Subpath Triggers:", icon='PLUS')
-                        
-                        if len(sp.rules) == 0:
-                            sp_box.label(text="No additional triggers set.", icon='INFO')
-                        else:
-                            draw_rule_headers(sp_box)
-                            
-                        for j, rule in enumerate(sp.rules):
-                            r_row = sp_box.row(align=True)
-                            icon = 'CHECKBOX_HLT' if rule.enabled else 'CHECKBOX_DEHLT'
-                            toggle_op = r_row.operator(AUTOMATON_OT_toggle_rule.bl_idname, text="", icon=icon, emboss=False)
-                            toggle_op.folder_index = i
-                            toggle_op.subpath_index = k
-                            toggle_op.rule_index = j
-                            toggle_op.is_inherited = False
-                            
-                            prop_row = r_row.row(align=True)
-                            prop_row.enabled = rule.enabled
-                            prop_row.prop(rule, "script_file", text="")
-                            prop_row.prop(rule, "handler_type", text="")
-                            prop_row.prop(rule, "file_filter", text="", icon='FILTER')
-                            prop_row.prop(rule, "file_exclude", text="", icon='FILTER')
-                            
-                            up_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_UP')
-                            up_op.folder_index = i
-                            up_op.subpath_index = k
-                            up_op.rule_index = j
-                            up_op.direction = 'UP'
-                            
-                            down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
-                            down_op.folder_index = i
-                            down_op.subpath_index = k
-                            down_op.rule_index = j
-                            down_op.direction = 'DOWN'
-                            
-                            rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')
-                            rm_rule_op.folder_index = i
-                            rm_rule_op.subpath_index = k
-                            rm_rule_op.rule_index = j
-                            
-                        add_sp_rule_op = sp_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Subpath Trigger", icon='ADD')
-                        add_sp_rule_op.folder_index = i
-                        add_sp_rule_op.subpath_index = k
-                        
-                add_sp_op = inner_box.operator(AUTOMATON_OT_add_subpath.bl_idname, text="Add Subpath", icon='PLUS')
-                add_sp_op.folder_index = i
+        sp_box.separator()
+        sp_box.label(text="Additional Subpath Triggers:", icon='PLUS')
+        
+        if len(sp.rules) == 0:
+            sp_box.label(text="No additional triggers set.", icon='INFO')
+        else:
+            draw_rule_headers(sp_box)
+            
+        for j, rule in enumerate(sp.rules):
+            draw_rule_row(sp_box, rule, j, folder_idx=folder_idx, subpath_idx=subpath_idx)
+            
+        add_sp_rule_op = sp_box.operator(AUTOMATON_OT_add_rule.bl_idname, text="Add Subpath Trigger", icon='ADD')
+        add_sp_rule_op.folder_index = folder_idx
+        add_sp_rule_op.subpath_index = subpath_idx
 
 
 # ------------------------------------------------------------------------
