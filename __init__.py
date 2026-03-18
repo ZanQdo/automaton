@@ -16,88 +16,88 @@ from . import ui
 # ------------------------------------------------------------------------
 
 @bpy.app.handlers.persistent
-def handler_animation_playback_pre(*args, **kwargs): core.run_automated_scripts('animation_playback_pre', "automaton")
+def handler_animation_playback_pre(*args, **kwargs): core.run_automated_scripts('animation_playback_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_animation_playback_post(*args, **kwargs): core.run_automated_scripts('animation_playback_post', "automaton")
+def handler_animation_playback_post(*args, **kwargs): core.run_automated_scripts('animation_playback_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_blend_import_pre(*args, **kwargs): core.run_automated_scripts('blend_import_pre', "automaton")
+def handler_blend_import_pre(*args, **kwargs): core.run_automated_scripts('blend_import_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_blend_import_post(*args, **kwargs): core.run_automated_scripts('blend_import_post', "automaton")
+def handler_blend_import_post(*args, **kwargs): core.run_automated_scripts('blend_import_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_composite_pre(*args, **kwargs): core.run_automated_scripts('composite_pre', "automaton")
+def handler_composite_pre(*args, **kwargs): core.run_automated_scripts('composite_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_composite_post(*args, **kwargs): core.run_automated_scripts('composite_post', "automaton")
+def handler_composite_post(*args, **kwargs): core.run_automated_scripts('composite_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_composite_cancel(*args, **kwargs): core.run_automated_scripts('composite_cancel', "automaton")
+def handler_composite_cancel(*args, **kwargs): core.run_automated_scripts('composite_cancel', __package__)
 
 @bpy.app.handlers.persistent
-def handler_depsgraph_update_pre(*args, **kwargs): core.run_automated_scripts('depsgraph_update_pre', "automaton")
+def handler_depsgraph_update_pre(*args, **kwargs): core.run_automated_scripts('depsgraph_update_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_depsgraph_update_post(*args, **kwargs): core.run_automated_scripts('depsgraph_update_post', "automaton")
+def handler_depsgraph_update_post(*args, **kwargs): core.run_automated_scripts('depsgraph_update_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_frame_change_pre(*args, **kwargs): core.run_automated_scripts('frame_change_pre', "automaton")
+def handler_frame_change_pre(*args, **kwargs): core.run_automated_scripts('frame_change_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_frame_change_post(*args, **kwargs): core.run_automated_scripts('frame_change_post', "automaton")
+def handler_frame_change_post(*args, **kwargs): core.run_automated_scripts('frame_change_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_load_pre(*args, **kwargs): core.run_automated_scripts('load_pre', "automaton")
+def handler_load_pre(*args, **kwargs): core.run_automated_scripts('load_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_load_post(*args, **kwargs): core.run_automated_scripts('load_post', "automaton")
+def handler_load_post(*args, **kwargs): core.run_automated_scripts('load_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_object_bake_pre(*args, **kwargs): core.run_automated_scripts('object_bake_pre', "automaton")
+def handler_object_bake_pre(*args, **kwargs): core.run_automated_scripts('object_bake_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_object_bake_complete(*args, **kwargs): core.run_automated_scripts('object_bake_complete', "automaton")
+def handler_object_bake_complete(*args, **kwargs): core.run_automated_scripts('object_bake_complete', __package__)
 
 @bpy.app.handlers.persistent
-def handler_object_bake_cancel(*args, **kwargs): core.run_automated_scripts('object_bake_cancel', "automaton")
+def handler_object_bake_cancel(*args, **kwargs): core.run_automated_scripts('object_bake_cancel', __package__)
 
 @bpy.app.handlers.persistent
-def handler_redo_pre(*args, **kwargs): core.run_automated_scripts('redo_pre', "automaton")
+def handler_redo_pre(*args, **kwargs): core.run_automated_scripts('redo_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_redo_post(*args, **kwargs): core.run_automated_scripts('redo_post', "automaton")
+def handler_redo_post(*args, **kwargs): core.run_automated_scripts('redo_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_render_init(*args, **kwargs): core.run_automated_scripts('render_init', "automaton")
+def handler_render_init(*args, **kwargs): core.run_automated_scripts('render_init', __package__)
 
 @bpy.app.handlers.persistent
-def handler_render_pre(*args, **kwargs): core.run_automated_scripts('render_pre', "automaton")
+def handler_render_pre(*args, **kwargs): core.run_automated_scripts('render_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_render_post(*args, **kwargs): core.run_automated_scripts('render_post', "automaton")
+def handler_render_post(*args, **kwargs): core.run_automated_scripts('render_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_render_write(*args, **kwargs): core.run_automated_scripts('render_write', "automaton")
+def handler_render_write(*args, **kwargs): core.run_automated_scripts('render_write', __package__)
 
 @bpy.app.handlers.persistent
-def handler_render_complete(*args, **kwargs): core.run_automated_scripts('render_complete', "automaton")
+def handler_render_complete(*args, **kwargs): core.run_automated_scripts('render_complete', __package__)
 
 @bpy.app.handlers.persistent
-def handler_render_cancel(*args, **kwargs): core.run_automated_scripts('render_cancel', "automaton")
+def handler_render_cancel(*args, **kwargs): core.run_automated_scripts('render_cancel', __package__)
 
 @bpy.app.handlers.persistent
-def handler_save_pre(*args, **kwargs): core.run_automated_scripts('save_pre', "automaton")
+def handler_save_pre(*args, **kwargs): core.run_automated_scripts('save_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_save_post(*args, **kwargs): core.run_automated_scripts('save_post', "automaton")
+def handler_save_post(*args, **kwargs): core.run_automated_scripts('save_post', __package__)
 
 @bpy.app.handlers.persistent
-def handler_undo_pre(*args, **kwargs): core.run_automated_scripts('undo_pre', "automaton")
+def handler_undo_pre(*args, **kwargs): core.run_automated_scripts('undo_pre', __package__)
 
 @bpy.app.handlers.persistent
-def handler_undo_post(*args, **kwargs): core.run_automated_scripts('undo_post', "automaton")
+def handler_undo_post(*args, **kwargs): core.run_automated_scripts('undo_post', __package__)
 
 HANDLER_DEFINITIONS = [
     ('animation_playback_pre', handler_animation_playback_pre),
@@ -149,7 +149,7 @@ def unregister_handlers():
 
 def sync_ui_with_configs():
     """Timer callback to sync the preferences UI with shared JSON configs on load."""
-    prefs = bpy.context.preferences.addons.get("automaton")
+    prefs = bpy.context.preferences.addons.get(__package__)
     if prefs and hasattr(prefs, 'preferences'):
         addon_prefs = prefs.preferences
         
