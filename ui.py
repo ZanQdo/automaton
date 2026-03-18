@@ -193,13 +193,13 @@ class AutomatonRule(bpy.types.PropertyGroup):
     )
     file_filter: bpy.props.StringProperty(
         name="Include Filter",
-        description="Optional pattern to restrict execution based on blend file name (e.g. *_rig.blend). Leave empty for all.",
+        description="Optional comma-separated patterns to restrict execution based on blend file name (e.g. *_rig.blend, *anim*). Leave empty for all.",
         default="",
         update=trigger_save
     )
     file_exclude: bpy.props.StringProperty(
         name="Exclude Filter",
-        description="Optional pattern to block execution based on blend file name (e.g. *_temp.blend). Leave empty to disable.",
+        description="Optional comma-separated patterns to block execution based on blend file name (e.g. *_temp.blend, *test*). Leave empty to disable.",
         default="",
         update=trigger_save
     )
@@ -384,7 +384,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
                     down_op = r_row.operator(AUTOMATON_OT_move_rule.bl_idname, text="", icon='TRIA_DOWN')
                     down_op.folder_index = -1
                     down_op.subpath_index = -1
-                    down_op.rule_index = j
+                    up_op.rule_index = j
                     down_op.direction = 'DOWN'
                     
                     rm_rule_op = r_row.operator(AUTOMATON_OT_remove_rule.bl_idname, text="", icon='X')

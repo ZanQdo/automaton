@@ -222,13 +222,21 @@ def execute_triggers(scripts_dir, handler_name, rules_list, project_name="", sub
             if not script_name or script_name == 'NONE':
                 continue
             
+            # Check Include Filters
             file_filter = rule.get('file_filter', "")
-            if file_filter and (not current_filename or not fnmatch.fnmatch(current_filename, file_filter)):
-                continue
+            if file_filter:
+                if not current_filename:
+                    continue
+                patterns = [p.strip() for p in file_filter.split(',')]
+                if not any(fnmatch.fnmatch(current_filename, p) for p in patterns if p):
+                    continue
             
+            # Check Exclude Filters
             file_exclude = rule.get('file_exclude', "")
-            if file_exclude and current_filename and fnmatch.fnmatch(current_filename, file_exclude):
-                continue
+            if file_exclude and current_filename:
+                patterns = [p.strip() for p in file_exclude.split(',')]
+                if any(fnmatch.fnmatch(current_filename, p) for p in patterns if p):
+                    continue
             
             trigger_id = f"{script_name}:{handler_name}:{file_filter}:{file_exclude}"
             if trigger_id in disabled_local_ids:
