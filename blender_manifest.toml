@@ -3,7 +3,7 @@ schema_version = "1.0.0"
 id = "automaton"
 version = "5.2.6"
 name = "Automaton"
-tagline = "Automate anything in your project"
+tagline = "Automate anything"
 maintainer = "Daniel Salazar"
 type = "add-on"
 
