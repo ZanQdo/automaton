@@ -630,6 +630,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
 class AUTOMATON_OT_run_script(bpy.types.Operator):
     bl_idname = "automaton.run_script"
     bl_label = "Run Script"
+    bl_description = "Manually execute this script right now"
     filepath: bpy.props.StringProperty(subtype="FILE_PATH")
 
     def execute(self, context):
@@ -652,6 +653,7 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
 class AUTOMATON_OT_add_folder(bpy.types.Operator):
     bl_idname = "automaton.add_folder"
     bl_label = "Add Project"
+    bl_description = "Create a new project configuration"
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
@@ -679,6 +681,7 @@ class AUTOMATON_OT_add_folder(bpy.types.Operator):
 class AUTOMATON_OT_remove_folder(bpy.types.Operator):
     bl_idname = "automaton.remove_folder"
     bl_label = "Remove Project"
+    bl_description = "Delete this project configuration"
     index: bpy.props.IntProperty()
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
@@ -691,6 +694,7 @@ class AUTOMATON_OT_remove_folder(bpy.types.Operator):
 class AUTOMATON_OT_add_subpath(bpy.types.Operator):
     bl_idname = "automaton.add_subpath"
     bl_label = "Add Subpath"
+    bl_description = "Add a new relative directory to apply specific overrides"
     folder_index: bpy.props.IntProperty()
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
@@ -706,6 +710,7 @@ class AUTOMATON_OT_add_subpath(bpy.types.Operator):
 class AUTOMATON_OT_remove_subpath(bpy.types.Operator):
     bl_idname = "automaton.remove_subpath"
     bl_label = "Remove Subpath"
+    bl_description = "Delete this subpath and its local triggers"
     folder_index: bpy.props.IntProperty()
     subpath_index: bpy.props.IntProperty()
     def execute(self, context):
@@ -722,6 +727,7 @@ class AUTOMATON_OT_remove_subpath(bpy.types.Operator):
 class AUTOMATON_OT_add_rule(bpy.types.Operator):
     bl_idname = "automaton.add_rule"
     bl_label = "Add Rule"
+    bl_description = "Add a new trigger rule to the list"
     folder_index: bpy.props.IntProperty(default=-1)
     subpath_index: bpy.props.IntProperty(default=-1)
     
@@ -749,6 +755,7 @@ class AUTOMATON_OT_add_rule(bpy.types.Operator):
 class AUTOMATON_OT_remove_rule(bpy.types.Operator):
     bl_idname = "automaton.remove_rule"
     bl_label = "Remove Rule"
+    bl_description = "Delete the currently selected trigger rule"
     folder_index: bpy.props.IntProperty(default=-1)
     subpath_index: bpy.props.IntProperty(default=-1)
     
@@ -782,6 +789,7 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
 class AUTOMATON_OT_move_rule(bpy.types.Operator):
     bl_idname = "automaton.move_rule"
     bl_label = "Move Rule"
+    bl_description = "Move the selected trigger rule up or down in the list"
     folder_index: bpy.props.IntProperty(default=-1)
     subpath_index: bpy.props.IntProperty(default=-1)
     direction: bpy.props.EnumProperty(items=[('UP', 'Up', ''), ('DOWN', 'Down', '')])
@@ -832,6 +840,7 @@ class AUTOMATON_OT_move_rule(bpy.types.Operator):
 class AUTOMATON_OT_clear_string(bpy.types.Operator):
     bl_idname = "automaton.clear_string"
     bl_label = "Clear Path"
+    bl_description = "Clear the current text field"
     target: bpy.props.StringProperty()
     folder_index: bpy.props.IntProperty(default=-1)
     def execute(self, context):
@@ -852,6 +861,7 @@ class AUTOMATON_OT_clear_string(bpy.types.Operator):
 class AUTOMATON_OT_toggle_local_trigger(bpy.types.Operator):
     bl_idname = "automaton.toggle_local_trigger"
     bl_label = "Toggle Local Trigger"
+    bl_description = "Enable or disable this trigger strictly for the current blend file scene"
     trigger_id: bpy.props.StringProperty()
     def execute(self, context):
         scene = context.scene
@@ -870,6 +880,7 @@ class AUTOMATON_OT_toggle_local_trigger(bpy.types.Operator):
 class AUTOMATON_OT_pick_path(bpy.types.Operator):
     bl_idname = "automaton.pick_path"
     bl_label = "Pick Folder"
+    bl_description = "Open a file browser to select a directory path"
     directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
     folder_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
     subpath_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
