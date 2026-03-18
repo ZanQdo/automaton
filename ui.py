@@ -42,9 +42,13 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         icon_status = 'CHECKBOX_HLT' if item.enabled else 'CHECKBOX_DEHLT'
         row.prop(item, "enabled", text="", icon=icon_status, emboss=False)
         
+        # Dimmed look for disabled fields
+        info_row = row.row(align=True)
+        info_row.enabled = item.enabled
+        
         # Script Name
         script_name = item.script_file if item.script_file and item.script_file != 'NONE' else "No Script Selected"
-        row.label(text=script_name, icon='TEXT')
+        info_row.label(text=script_name, icon='TEXT')
         
         # Handler / Trigger Type
         try:
@@ -53,7 +57,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
             handler_label = item.handler_type
             
         # Draw handler info with optional filter icons if filters exist
-        handler_row = row.row(align=True)
+        handler_row = info_row.row(align=True)
         handler_row.alignment = 'RIGHT'
         if item.file_filter or item.file_exclude:
             handler_row.label(text="", icon='FILTER')
@@ -68,9 +72,9 @@ class AUTOMATON_UL_inherited_rules(bpy.types.UIList):
         icon_status = 'CHECKBOX_HLT' if item.enabled else 'CHECKBOX_DEHLT'
         row.prop(item, "enabled", text="", icon=icon_status, emboss=False)
         
-        # Dimmed look for read-only fields
+        # Dimmed look for disabled fields
         info_row = row.row(align=True)
-        info_row.enabled = False
+        info_row.enabled = item.enabled
         
         script_display = os.path.splitext(item.script_file)[0] if item.script_file else "No Script"
         info_row.label(text=script_display, icon='LINKED')
