@@ -192,13 +192,13 @@ class AutomatonRule(bpy.types.PropertyGroup):
         update=trigger_save
     )
     file_filter: bpy.props.StringProperty(
-        name="Run In Files (optional)",
+        name="Include Files (optional)",
         description="Only run if the blend file name matches these patterns (e.g., *rig.blend, char_*). Separate multiple with commas. Leave empty to run in all files.",
         default="",
         update=trigger_save
     )
     file_exclude: bpy.props.StringProperty(
-        name="Skip Files (optional)",
+        name="Exclude Files (optional)",
         description="Skip running if the blend file name matches these patterns (e.g., *temp.blend, backup_*). Separate multiple with commas. Leave empty to never skip.",
         default="",
         update=trigger_save
@@ -276,11 +276,12 @@ def draw_rule_headers(layout):
     h_row.label(text="", icon='BLANK1')
     
     prop_h = h_row.row(align=True)
-    prop_h.column().label(text="Script")
-    prop_h.column().label(text="Trigger")
-    prop_h.column().label(text="Run In Files")
-    prop_h.column().label(text="Skip Files")
+    prop_h.column().label(text="Script", icon='TEXT')
+    prop_h.column().label(text="Trigger", icon='TIME')
+    prop_h.column().label(text="Include Files Containing:", icon='FILTER')
+    prop_h.column().label(text="Exclude Files Containing:", icon='FILTER')
     
+    # Extra spacing to align headers cleanly with row operations
     h_row.label(text="", icon='BLANK1')
     h_row.label(text="", icon='BLANK1')
     h_row.label(text="", icon='BLANK1')
@@ -307,7 +308,8 @@ def draw_rule_row(layout, rule, index, folder_idx=-1, subpath_idx=-1, is_inherit
             handler_label = AutomatonRule.bl_rna.properties['handler_type'].enum_items[rule.handler_type].name
         except: pass
         
-        prop_row.column().label(text=script_display)
+        # LINKED icon visually separates inherited rules from local edits
+        prop_row.column().label(text=script_display, icon='LINKED')
         prop_row.column().label(text=handler_label)
         prop_row.column().label(text=rule.file_filter, icon='FILTER' if rule.file_filter else 'NONE')
         prop_row.column().label(text=rule.file_exclude, icon='FILTER' if rule.file_exclude else 'NONE')
@@ -422,7 +424,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         
         scripts_dir = bpy.path.abspath(self.general_scripts_path) if self.general_scripts_path else ""
         if not scripts_dir or not os.path.isdir(scripts_dir):
-            inner_box.label(text="Please select a valid directory.", icon='ERROR')
+            err_box = inner_box.box()
+            err_row = err_box.row()
+            err_row.alert = True
+            err_row.label(text="Please select a valid directory to continue.", icon='ERROR')
             return
             
         inner_box.separator()
@@ -444,10 +449,11 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         proj_col.label(text="Triggers that apply only to blend files saved within a project's root folder.", icon='INFO')
         
         row = layout.row()
-        row.operator("automaton.add_folder", text="Add Project", icon='ADD')
+        row.operator("automaton.add_folder", text="Add New Project", icon='NEWFOLDER')
         
         if len(self.folders) == 0:
-            layout.label(text="No projects configured. Add one to begin.", icon='INFO')
+            empty_box = layout.box()
+            empty_box.label(text="No projects configured. Click 'Add New Project' to begin.", icon='INFO')
             return
             
         for i, folder in enumerate(self.folders):
@@ -487,7 +493,10 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         
         scripts_dir = core.get_scripts_dir(folder)
         if not scripts_dir or not os.path.isdir(scripts_dir):
-            inner_box.label(text="Valid folder not found at combined path.", icon='ERROR')
+            err_box = inner_box.box()
+            err_row = err_box.row()
+            err_row.alert = True
+            err_row.label(text="Directory not found or invalid project paths.", icon='ERROR')
             return
             
         inner_box.separator()
@@ -540,7 +549,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             return
             
         if len(folder.rules) > 0:
-            sp_box.label(text="Inherited Project Triggers:", icon='LIBRARY_DATA_DIRECT')
+            sp_box.label(text="Inherited Project Triggers:")
             draw_rule_headers(sp_box)
             for j, inh_rule in enumerate(sp.inherited_rules):
                 draw_rule_row(sp_box, inh_rule, j, folder_idx=folder_idx, subpath_idx=subpath_idx, is_inherited=True)
