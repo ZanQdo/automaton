@@ -192,14 +192,14 @@ class AutomatonRule(bpy.types.PropertyGroup):
         update=trigger_save
     )
     file_filter: bpy.props.StringProperty(
-        name="Include Filter",
-        description="Optional comma-separated patterns to restrict execution based on blend file name (e.g. *_rig.blend, *anim*). Leave empty for all.",
+        name="Run In Files",
+        description="Only run if the blend file name matches these patterns (e.g., *rig.blend, char_*). Separate multiple with commas. Leave empty to run in all files.",
         default="",
         update=trigger_save
     )
     file_exclude: bpy.props.StringProperty(
-        name="Exclude Filter",
-        description="Optional comma-separated patterns to block execution based on blend file name (e.g. *_temp.blend, *test*). Leave empty to disable.",
+        name="Skip Files",
+        description="Skip running if the blend file name matches these patterns (e.g., *temp.blend, backup_*). Separate multiple with commas. Leave empty to never skip.",
         default="",
         update=trigger_save
     )
@@ -278,8 +278,8 @@ def draw_rule_headers(layout):
     prop_h = h_row.row(align=True)
     prop_h.column().label(text="Script")
     prop_h.column().label(text="Trigger")
-    prop_h.column().label(text="Include Pattern")
-    prop_h.column().label(text="Exclude Pattern")
+    prop_h.column().label(text="Run In Files")
+    prop_h.column().label(text="Skip Files")
     
     h_row.label(text="", icon='BLANK1')
     h_row.label(text="", icon='BLANK1')
@@ -937,9 +937,9 @@ class AUTOMATON_PT_panel_base:
                     trigger_name = r.handler_type
                     
                 if getattr(r, 'file_filter', ''):
-                    trigger_name += f" [In: {r.file_filter}]"
+                    trigger_name += f" [Run in: {r.file_filter}]"
                 if getattr(r, 'file_exclude', ''):
-                    trigger_name += f" [Ex: {r.file_exclude}]"
+                    trigger_name += f" [Skip: {r.file_exclude}]"
                     
                 trigger_row = script_box.row(align=True)
                 icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
