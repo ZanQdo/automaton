@@ -333,7 +333,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         for k, sp in enumerate(folder.subpaths):
             self.draw_subpath(col, folder, sp, folder_idx, k)
                 
-        add_sp_op = col.operator("automaton.add_subpath", text="Add Subpath Exception", icon='PLUS')
+        add_sp_op = col.operator("automaton.add_subpath", text="Add Subpath", icon='PLUS')
         add_sp_op.folder_index = folder_idx
 
     def draw_subpath(self, layout, folder, sp, folder_idx, subpath_idx):
