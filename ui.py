@@ -253,7 +253,6 @@ class AutomatonFolder(bpy.types.PropertyGroup):
         name="Project Root Directory",
         description="Choose the main root directory of your project",
         default="",
-        subtype='DIR_PATH',
         update=auto_detect_scripts_path
     )
     scripts_rel_path: bpy.props.StringProperty(
@@ -375,7 +374,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
     general_scripts_path: bpy.props.StringProperty(
         name="Global Scripts Directory",
         description="Path to scripts for files not matched to any specific project",
-        subtype='DIR_PATH',
         update=trigger_load_general
     )
     general_rules: bpy.props.CollectionProperty(type=AutomatonRule)
@@ -421,6 +419,11 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         # Path configuration
         path_row = col.row(align=True)
         path_row.prop(self, "general_scripts_path", text="Scripts Directory")
+        
+        pick_gen_op = path_row.operator(AUTOMATON_OT_pick_absolute_path.bl_idname, icon='FILE_FOLDER', text="")
+        pick_gen_op.target = "general_scripts_path"
+        pick_gen_op.folder_index = -1
+        
         clear_gen_op = path_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
         clear_gen_op.target = "general_scripts_path"
         
@@ -500,6 +503,11 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         
         root_row = path_col.row(align=True)
         root_row.prop(folder, "project_root", text="Project Root")
+        
+        pick_root_op = root_row.operator(AUTOMATON_OT_pick_absolute_path.bl_idname, icon='FILE_FOLDER', text="")
+        pick_root_op.target = "project_root"
+        pick_root_op.folder_index = folder_idx
+        
         clear_root_op = root_row.operator(AUTOMATON_OT_clear_string.bl_idname, icon='X', text="")
         clear_root_op.target = "project_root"
         clear_root_op.folder_index = folder_idx
@@ -880,7 +888,7 @@ class AUTOMATON_OT_toggle_local_trigger(bpy.types.Operator):
 class AUTOMATON_OT_pick_path(bpy.types.Operator):
     bl_idname = "automaton.pick_path"
     bl_label = "Pick Folder"
-    bl_description = "Open a file browser to select a directory path"
+    bl_description = "Open a file browser to select a directory path relative to the root folder"
     directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
     folder_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
     subpath_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
@@ -931,6 +939,49 @@ class AUTOMATON_OT_pick_path(bpy.types.Operator):
         else:
             folder.subpaths[self.subpath_index].rel_path = result_path
         return {'FINISHED'}
+
+class AUTOMATON_OT_pick_absolute_path(bpy.types.Operator):
+    bl_idname = "automaton.pick_absolute_path"
+    bl_label = "Pick Folder"
+    bl_description = "Open a file browser to select an absolute directory path"
+    directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
+    target: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    folder_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return {'CANCELLED'}
+        prefs = addon.preferences
+        current_dir = "//"
+        
+        if self.target == "general_scripts_path":
+            if prefs.general_scripts_path:
+                current_dir = bpy.path.abspath(prefs.general_scripts_path)
+        elif self.folder_index >= 0:
+            folder = prefs.folders[self.folder_index]
+            if self.target == "project_root" and folder.project_root:
+                current_dir = bpy.path.abspath(folder.project_root)
+                
+        if current_dir and not current_dir.endswith(os.sep):
+            current_dir += os.sep
+            
+        self.directory = current_dir
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+        
+    def execute(self, context):
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return {'CANCELLED'}
+        prefs = addon.preferences
+        
+        if self.target == "general_scripts_path":
+            prefs.general_scripts_path = self.directory
+        elif self.folder_index >= 0:
+            folder = prefs.folders[self.folder_index]
+            if self.target == "project_root":
+                folder.project_root = self.directory
+        return {'FINISHED'}
+
 
 # ------------------------------------------------------------------------
 #    Panels
@@ -1109,6 +1160,7 @@ classes = (
     AUTOMATON_OT_clear_string,
     AUTOMATON_OT_toggle_local_trigger,
     AUTOMATON_OT_pick_path,
+    AUTOMATON_OT_pick_absolute_path,
     AUTOMATON_PT_view3d_panel,
     AUTOMATON_PT_vse_panel,
 )
