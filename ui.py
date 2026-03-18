@@ -192,13 +192,13 @@ class AutomatonRule(bpy.types.PropertyGroup):
         update=trigger_save
     )
     file_filter: bpy.props.StringProperty(
-        name="Run In Files",
+        name="Run In Files (optional)",
         description="Only run if the blend file name matches these patterns (e.g., *rig.blend, char_*). Separate multiple with commas. Leave empty to run in all files.",
         default="",
         update=trigger_save
     )
     file_exclude: bpy.props.StringProperty(
-        name="Skip Files",
+        name="Skip Files (optional)",
         description="Skip running if the blend file name matches these patterns (e.g., *temp.blend, backup_*). Separate multiple with commas. Leave empty to never skip.",
         default="",
         update=trigger_save
@@ -227,7 +227,7 @@ class AutomatonSubpath(bpy.types.PropertyGroup):
     rel_path: bpy.props.StringProperty(
         name="Relative Subpath",
         description="Relative path from project root to apply specific triggers (e.g. assets/characters)",
-        default="assets",
+        default="",
         update=trigger_save
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
