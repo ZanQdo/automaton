@@ -179,6 +179,13 @@ class AutomatonRule(bpy.types.PropertyGroup):
         default="",
         update=trigger_save
     )
+    cooldown_hours: bpy.props.FloatProperty(
+        name="Cooldown (Hours)",
+        description="Minimum time in hours between executions. 0.0 means it runs every time",
+        default=0.0,
+        min=0.0,
+        update=trigger_save
+    )
     enabled: bpy.props.BoolProperty(
         name="Enabled",
         default=True,
@@ -190,6 +197,7 @@ class AutomatonInheritedRule(bpy.types.PropertyGroup):
     handler_type: bpy.props.StringProperty()
     file_filter: bpy.props.StringProperty()
     file_exclude: bpy.props.StringProperty()
+    cooldown_hours: bpy.props.FloatProperty()
     enabled: bpy.props.BoolProperty(name="Enabled", default=True, update=trigger_save)
     is_inherited: bpy.props.BoolProperty(default=True)
 

@@ -59,6 +59,8 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         # Draw handler info with optional filter icons if filters exist
         handler_row = info_row.row(align=True)
         handler_row.alignment = 'RIGHT'
+        if getattr(item, 'cooldown_hours', 0.0) > 0.0:
+            handler_row.label(text="", icon='TIME')
         if item.file_filter or item.file_exclude:
             handler_row.label(text="", icon='FILTER')
         handler_row.label(text=handler_label)
@@ -86,6 +88,8 @@ class AUTOMATON_UL_inherited_rules(bpy.types.UIList):
             
         handler_row = info_row.row(align=True)
         handler_row.alignment = 'RIGHT'
+        if getattr(item, 'cooldown_hours', 0.0) > 0.0:
+            handler_row.label(text="", icon='TIME')
         if item.file_filter or item.file_exclude:
             handler_row.label(text="", icon='FILTER')
         handler_row.label(text=handler_label)
@@ -102,6 +106,7 @@ def draw_rule_details(layout, rule):
     
     col.prop(rule, "script_file")
     col.prop(rule, "handler_type")
+    col.prop(rule, "cooldown_hours")
     col.prop(rule, "file_filter")
     col.prop(rule, "file_exclude")
 
@@ -452,6 +457,10 @@ class AUTOMATON_PT_panel_base:
                 info_row = trigger_row.row()
                 info_row.enabled = not is_disabled
                 info_row.alignment = 'LEFT'
+                
+                # Check for cooldown dynamically since these are dict objects now
+                if getattr(r, 'cooldown_hours', 0.0) > 0.0:
+                    info_row.label(text="", icon='TIME')
                 info_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
         return True
 

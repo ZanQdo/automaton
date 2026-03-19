@@ -3,6 +3,7 @@ import os
 import traceback
 import json
 import fnmatch
+import time
 
 _is_loading_config = False
 
@@ -65,7 +66,8 @@ def sync_folder_subpaths(folder):
                     if (r.script_file != inh.script_file or 
                         r.handler_type != inh.handler_type or 
                         r.file_filter != inh.file_filter or 
-                        r.file_exclude != inh.file_exclude):
+                        r.file_exclude != inh.file_exclude or
+                        r.cooldown_hours != inh.cooldown_hours):
                         needs_sync = True
                         break
                         
@@ -80,6 +82,7 @@ def sync_folder_subpaths(folder):
                     inh.handler_type = rule.handler_type
                     inh.file_filter = rule.file_filter
                     inh.file_exclude = rule.file_exclude
+                    inh.cooldown_hours = rule.cooldown_hours
                     
                     rule_id = f"{rule.script_file}:{rule.handler_type}:{rule.file_filter}:{rule.file_exclude}"
                     if rule_id in current_disabled:
@@ -107,6 +110,7 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
             "handler_type": rule.handler_type,
             "file_filter": rule.file_filter,
             "file_exclude": rule.file_exclude,
+            "cooldown_hours": getattr(rule, "cooldown_hours", 0.0),
             "enabled": rule.enabled
         })
         
@@ -119,6 +123,7 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
                     "handler_type": rule.handler_type,
                     "file_filter": rule.file_filter,
                     "file_exclude": rule.file_exclude,
+                    "cooldown_hours": getattr(rule, "cooldown_hours", 0.0),
                     "enabled": rule.enabled
                 })
             for inh in sp.inherited_rules:
@@ -166,6 +171,7 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                             r.handler_type = rule_item.get("handler_type", "load_post")
                             r.file_filter = rule_item.get("file_filter", "")
                             r.file_exclude = rule_item.get("file_exclude", "")
+                            r.cooldown_hours = rule_item.get("cooldown_hours", 0.0)
                             r.enabled = rule_item.get("enabled", True)
                         sp.disabled_project_rules.clear()
                         for over_item in sp_data.get("inherited_overrides", []):
@@ -179,6 +185,7 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                 rule.handler_type = item.get("handler_type", "load_post")
                 rule.file_filter = item.get("file_filter", "")
                 rule.file_exclude = item.get("file_exclude", "")
+                rule.cooldown_hours = item.get("cooldown_hours", 0.0)
                 rule.enabled = item.get("enabled", True)
         except Exception as e:
             print(f"Automaton: Error loading config from {scripts_dir}: {e}")
@@ -204,6 +211,35 @@ def load_general_config(context, prefs):
         load_config_data(bpy.path.abspath(prefs.general_scripts_path), prefs.general_rules)
 
 # ------------------------------------------------------------------------
+#    Local History (Cooldown Tracking)
+# ------------------------------------------------------------------------
+
+def get_history_file_path():
+    """Returns the path to the local history file stored securely in Blender's user data."""
+    data_dir = bpy.utils.user_resource('DATA', path="automaton", create=True)
+    return os.path.join(data_dir, "automaton_history.json")
+
+def load_history():
+    """Loads the execution history for checking cooldowns."""
+    path = get_history_file_path()
+    if os.path.exists(path):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except:
+            pass
+    return {}
+
+def save_history(data):
+    """Saves the updated execution history."""
+    path = get_history_file_path()
+    try:
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+    except Exception as e:
+        print(f"Automaton Error: Failed to save execution history: {e}")
+
+# ------------------------------------------------------------------------
 #    App Handlers logic
 # ------------------------------------------------------------------------
 
@@ -215,6 +251,10 @@ def execute_triggers(scripts_dir, handler_name, rules_list, project_name="", sub
         
     current_file = bpy.data.filepath
     current_filename = os.path.basename(current_file) if current_file else ""
+
+    history = None
+    history_modified = False
+    current_time = time.time()
 
     for rule in rules_list:
         if rule.get('enabled', True) and rule.get('handler_type') == handler_name:
@@ -238,10 +278,24 @@ def execute_triggers(scripts_dir, handler_name, rules_list, project_name="", sub
                 if any(fnmatch.fnmatch(current_filename, p) for p in patterns if p):
                     continue
             
-            trigger_id = f"{script_name}:{handler_name}:{file_filter}:{file_exclude}"
-            if trigger_id in disabled_local_ids:
+            # Legacy id for local disable overrides (needs to match old signature)
+            local_trigger_id = f"{script_name}:{handler_name}:{file_filter}:{file_exclude}"
+            if local_trigger_id in disabled_local_ids:
                 continue
+
+            # Check Cooldown logic
+            cooldown_hours = rule.get('cooldown_hours', 0.0)
+            if cooldown_hours > 0.0:
+                # Include project and subpath to keep triggers isolated by context
+                global_trigger_id = f"{project_name}:{subpath}:{script_name}:{handler_name}:{file_filter}:{file_exclude}"
+                if history is None:
+                    history = load_history()
                 
+                last_run = history.get(global_trigger_id, 0.0)
+                # If the elapsed time is less than the cooldown (converted to seconds), skip execution
+                if (current_time - last_run) < (cooldown_hours * 3600.0):
+                    continue
+
             filepath = os.path.join(scripts_dir, script_name)
             if os.path.exists(filepath):
                 try:
@@ -251,9 +305,21 @@ def execute_triggers(scripts_dir, handler_name, rules_list, project_name="", sub
                         script_globals["AUTOMATON_PROJECT"] = project_name
                         script_globals["AUTOMATON_SUBPATH"] = subpath
                         exec(compile(f.read(), filepath, 'exec'), script_globals)
+                        
+                    # Upon successful execution, record it if a cooldown applies
+                    if cooldown_hours > 0.0:
+                        if history is None:
+                            history = load_history()
+                        history[global_trigger_id] = current_time
+                        history_modified = True
+
                 except Exception as e:
                     print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
                     traceback.print_exc()
+
+    # Only save history file if we updated a timestamp
+    if history_modified and history is not None:
+        save_history(history)
 
 def run_automated_scripts(handler_name, addon_id="automaton"):
     addon_prefs = bpy.context.preferences.addons.get(addon_id)
