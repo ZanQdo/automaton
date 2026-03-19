@@ -15,6 +15,30 @@ if "bpy" in locals():
         importlib.reload(handlers)
 
 from . import core, properties, operators, ui, handlers
+import addon_utils
+
+# ------------------------------------------------------------------------
+#    Status Bar / Footer
+# ------------------------------------------------------------------------
+
+_automaton_version = None
+
+def get_addon_version():
+    global _automaton_version
+    if _automaton_version is None:
+        _automaton_version = "Unknown"
+        for mod in addon_utils.modules():
+            if mod.__name__ == __package__:
+                version_tuple = mod.bl_info.get("version")
+                if version_tuple:
+                    _automaton_version = ".".join(map(str, version_tuple))
+                break
+    return _automaton_version
+
+def draw_statusbar(self, context):
+    layout = self.layout
+    layout.separator()
+    layout.label(text=f"Automaton v{get_addon_version()}")
 
 # ------------------------------------------------------------------------
 #    Registration
@@ -52,6 +76,9 @@ def register():
     for cls in ui.classes:
         bpy.utils.register_class(cls)
     
+    # Add to Blender's footer (Status Bar)
+    bpy.types.STATUSBAR_HT_header.append(draw_statusbar)
+    
     # Needs to access properties instead of ui now
     bpy.types.Scene.automaton_disabled_triggers = bpy.props.CollectionProperty(type=properties.AutomatonLocalOverride)
     
@@ -64,6 +91,9 @@ def unregister():
         bpy.app.timers.unregister(sync_ui_with_configs)
     
     del bpy.types.Scene.automaton_disabled_triggers
+    
+    # Remove from Blender's footer (Status Bar)
+    bpy.types.STATUSBAR_HT_header.remove(draw_statusbar)
     
     handlers.unregister_handlers()
     
