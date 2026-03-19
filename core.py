@@ -216,7 +216,7 @@ def load_general_config(context, prefs):
 
 def get_history_file_path():
     """Returns the path to the local history file stored securely in Blender's user data."""
-    data_dir = bpy.utils.user_resource('DATA', path="automaton", create=True)
+    data_dir = bpy.utils.user_resource('DATAFILES', path="automaton", create=True)
     return os.path.join(data_dir, "automaton_history.json")
 
 def load_history():
