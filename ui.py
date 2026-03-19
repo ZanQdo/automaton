@@ -101,14 +101,24 @@ def draw_rule_details(layout, rule):
         return
         
     col = box.column()
-    col.use_property_split = True
-    col.use_property_decorate = False
     
-    col.prop(rule, "script_file")
-    col.prop(rule, "handler_type")
-    col.prop(rule, "cooldown_hours")
-    col.prop(rule, "file_filter")
-    col.prop(rule, "file_exclude")
+    # We create a manual split function to place the icon strictly between the label and the input
+    def draw_row(prop_name, label_text, icon_name):
+        split = col.split(factor=0.4)
+        
+        left = split.row()
+        left.alignment = 'RIGHT'
+        left.label(text=label_text)
+        
+        right = split.row(align=True)
+        right.label(icon=icon_name)
+        right.prop(rule, prop_name, text="")
+        
+    draw_row("script_file", "Script", 'TEXT')
+    draw_row("handler_type", "Event", 'PLAY')
+    draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
+    draw_row("file_filter", "Include Filters", 'FILTER')
+    draw_row("file_exclude", "Exclude Filters", 'FILTER')
 
 
 # ------------------------------------------------------------------------
