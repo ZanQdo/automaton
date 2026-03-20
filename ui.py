@@ -562,7 +562,7 @@ class AUTOMATON_PT_panel_base:
         if not matched_project and prefs.general_scripts_path:
             scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
             if scripts_dir and os.path.isdir(scripts_dir):
-                if self.draw_scripts_box(layout, context, scripts_dir, prefs.general_rules, f"Global: {os.path.basename(scripts_dir) or scripts_dir}"):
+                if self.draw_scripts_box(layout, context, scripts_dir, prefs.general_rules, "Global"):
                     has_valid_scripts = True
 
         if len(prefs.folders) == 0 and not prefs.general_scripts_path:
