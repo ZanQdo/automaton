@@ -115,6 +115,7 @@ class AUTOMATON_PT_panel_base:
             if scripts_dir and os.path.isdir(scripts_dir):
                 active_rules = []
                 added_ids = set()
+                disabled_ids = []
                 
                 if is_current_project:
                     best_sp_match_len = -1
@@ -152,7 +153,7 @@ class AUTOMATON_PT_panel_base:
                 for r in folder.rules:
                     if getattr(r, "run_globally", False):
                         r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
-                        if r_id not in added_ids:
+                        if r_id not in added_ids and r_id not in disabled_ids:
                             active_rules.append(r)
                             added_ids.add(r_id)
                 for sp in folder.subpaths:

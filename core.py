@@ -392,6 +392,7 @@ def run_automated_scripts(handler_name, addon_id="automaton"):
                             
                 rules_to_run = []
                 added_ids = set()
+                disabled_ids = []
                 
                 if is_current_project:
                     if best_sp_data is not None:
@@ -417,11 +418,11 @@ def run_automated_scripts(handler_name, addon_id="automaton"):
                             rules_to_run.append(r)
                             added_ids.add(r_id)
 
-                # Unconditionally add globally targeted project rules
+                # Add globally targeted project rules, respecting local subpath disablement
                 for r in root_rules:
                     if r.get("run_globally", False):
                         r_id = f"{r.get('script_file')}:{r.get('handler_type')}:{r.get('file_filter', '')}:{r.get('file_exclude', '')}"
-                        if r_id not in added_ids:
+                        if r_id not in added_ids and r_id not in disabled_ids:
                             r["_source_subpath"] = ""
                             rules_to_run.append(r)
                             added_ids.add(r_id)
