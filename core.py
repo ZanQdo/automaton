@@ -67,7 +67,8 @@ def sync_folder_subpaths(folder):
                         r.handler_type != inh.handler_type or 
                         r.file_filter != inh.file_filter or 
                         r.file_exclude != inh.file_exclude or
-                        r.cooldown_hours != inh.cooldown_hours):
+                        r.cooldown_hours != inh.cooldown_hours or
+                        getattr(r, "run_in_projects", False) != getattr(inh, "run_in_projects", False)):
                         needs_sync = True
                         break
                         
@@ -83,6 +84,7 @@ def sync_folder_subpaths(folder):
                     inh.file_filter = rule.file_filter
                     inh.file_exclude = rule.file_exclude
                     inh.cooldown_hours = rule.cooldown_hours
+                    inh.run_in_projects = getattr(rule, "run_in_projects", False)
                     
                     rule_id = f"{rule.script_file}:{rule.handler_type}:{rule.file_filter}:{rule.file_exclude}"
                     if rule_id in current_disabled:
@@ -111,6 +113,7 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
             "file_filter": rule.file_filter,
             "file_exclude": rule.file_exclude,
             "cooldown_hours": getattr(rule, "cooldown_hours", 0.0),
+            "run_in_projects": getattr(rule, "run_in_projects", False),
             "enabled": rule.enabled
         })
         
@@ -124,6 +127,7 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
                     "file_filter": rule.file_filter,
                     "file_exclude": rule.file_exclude,
                     "cooldown_hours": getattr(rule, "cooldown_hours", 0.0),
+                    "run_in_projects": getattr(rule, "run_in_projects", False),
                     "enabled": rule.enabled
                 })
             for inh in sp.inherited_rules:
@@ -172,6 +176,7 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                             r.file_filter = rule_item.get("file_filter", "")
                             r.file_exclude = rule_item.get("file_exclude", "")
                             r.cooldown_hours = rule_item.get("cooldown_hours", 0.0)
+                            r.run_in_projects = rule_item.get("run_in_projects", False)
                             r.enabled = rule_item.get("enabled", True)
                         sp.disabled_project_rules.clear()
                         for over_item in sp_data.get("inherited_overrides", []):
@@ -186,6 +191,7 @@ def load_config_data(scripts_dir, rules_collection, folder_obj=None):
                 rule.file_filter = item.get("file_filter", "")
                 rule.file_exclude = item.get("file_exclude", "")
                 rule.cooldown_hours = item.get("cooldown_hours", 0.0)
+                rule.run_in_projects = item.get("run_in_projects", False)
                 rule.enabled = item.get("enabled", True)
         except Exception as e:
             print(f"Automaton: Error loading config from {scripts_dir}: {e}")
@@ -389,7 +395,7 @@ def run_automated_scripts(handler_name, addon_id="automaton"):
                         subpath=best_sp_data.get("rel_path", "") if best_sp_data else ""
                     )
             
-    if not matched_project and prefs.general_scripts_path:
+    if prefs.general_scripts_path:
         scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
         if scripts_dir:
             config_path = get_config_path(scripts_dir)
@@ -397,6 +403,14 @@ def run_automated_scripts(handler_name, addon_id="automaton"):
                 try:
                     with open(config_path, 'r', encoding='utf-8') as f:
                         data = json.load(f)
-                    rules_to_run = data if isinstance(data, list) else data.get("rules", [])
-                    execute_triggers(scripts_dir, handler_name, rules_to_run, project_name="GLOBAL", subpath="")
+                    root_rules = data if isinstance(data, list) else data.get("rules", [])
+                    
+                    rules_to_run = []
+                    for r in root_rules:
+                        if matched_project and not r.get("run_in_projects", False):
+                            continue
+                        rules_to_run.append(r)
+                        
+                    if rules_to_run:
+                        execute_triggers(scripts_dir, handler_name, rules_to_run, project_name="GLOBAL", subpath="")
                 except: pass

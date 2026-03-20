@@ -186,6 +186,12 @@ class AutomatonRule(bpy.types.PropertyGroup):
         min=0.0,
         update=trigger_save
     )
+    run_in_projects: bpy.props.BoolProperty(
+        name="Run in Projects",
+        description="If enabled, this trigger will execute even when the current file belongs to a configured project",
+        default=False,
+        update=trigger_save
+    )
     enabled: bpy.props.BoolProperty(
         name="Enabled",
         default=True,
@@ -198,6 +204,7 @@ class AutomatonInheritedRule(bpy.types.PropertyGroup):
     file_filter: bpy.props.StringProperty()
     file_exclude: bpy.props.StringProperty()
     cooldown_hours: bpy.props.FloatProperty()
+    run_in_projects: bpy.props.BoolProperty(default=False)
     enabled: bpy.props.BoolProperty(name="Enabled", default=True, update=trigger_save)
     is_inherited: bpy.props.BoolProperty(default=True)
 

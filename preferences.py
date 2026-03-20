@@ -73,6 +73,9 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
             if getattr(item, 'file_exclude', ""): msg.append(f"Exclude: {item.file_exclude}")
             handler_row.operator("automaton.filter_icon", text="", icon='FILTER', emboss=False).message = " | ".join(msg)
             
+        if getattr(item, 'run_in_projects', False):
+            handler_row.operator("automaton.filter_icon", text="", icon='WORLD', emboss=False).message = "Runs in all Projects"
+            
         handler_row.label(text=handler_label)
 
 
@@ -111,7 +114,7 @@ class AUTOMATON_UL_inherited_rules(bpy.types.UIList):
             
         handler_row.label(text=handler_label)
 
-def draw_rule_details(layout, rule):
+def draw_rule_details(layout, rule, is_global=False):
     """Draws a clean property split form for the selected rule in the UIList"""
     box = layout.box()
     if not rule:
@@ -136,6 +139,8 @@ def draw_rule_details(layout, rule):
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     draw_row("file_filter", "Include Filters", 'FILTER')
     draw_row("file_exclude", "Exclude Filters", 'FILTER')
+    if is_global:
+        draw_row("run_in_projects", "Run in Projects", 'WORLD')
 
 
 # ------------------------------------------------------------------------
@@ -257,7 +262,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
 
         # Rule Details Panel
         if len(self.general_rules) > 0 and self.general_active_index < len(self.general_rules):
-            draw_rule_details(col, self.general_rules[self.general_active_index])
+            draw_rule_details(col, self.general_rules[self.general_active_index], is_global=True)
 
     def draw_project_configs(self, layout):
         proj_col = layout.column(align=True)
@@ -356,7 +361,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         down_op.direction = 'DOWN'
         
         if len(folder.rules) > 0 and folder.active_rule_index < len(folder.rules):
-            draw_rule_details(col, folder.rules[folder.active_rule_index])
+            draw_rule_details(col, folder.rules[folder.active_rule_index], is_global=False)
             
         col.separator()
         
@@ -421,7 +426,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         sp_down_op.direction = 'DOWN'
 
         if len(sp.rules) > 0 and sp.active_rule_index < len(sp.rules):
-            draw_rule_details(sp_col, sp.rules[sp.active_rule_index])
+            draw_rule_details(sp_col, sp.rules[sp.active_rule_index], is_global=False)
 
 classes = (
     AUTOMATON_UL_rules,

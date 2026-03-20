@@ -140,11 +140,18 @@ class AUTOMATON_PT_panel_base:
                 if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
                     has_valid_scripts = True
                     
-        if not matched_project and prefs.general_scripts_path:
+        if prefs.general_scripts_path:
             scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
             if scripts_dir and os.path.isdir(scripts_dir):
-                if self.draw_scripts_box(layout, context, scripts_dir, prefs.general_rules, "Global"):
-                    has_valid_scripts = True
+                valid_general_rules = []
+                for r in prefs.general_rules:
+                    if matched_project and not r.run_in_projects:
+                        continue
+                    valid_general_rules.append(r)
+                    
+                if valid_general_rules:
+                    if self.draw_scripts_box(layout, context, scripts_dir, valid_general_rules, "Global"):
+                        has_valid_scripts = True
 
         if len(prefs.folders) == 0 and not prefs.general_scripts_path:
             layout.label(text="No configuration added.", icon='ERROR')
