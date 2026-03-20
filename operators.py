@@ -353,6 +353,40 @@ class AUTOMATON_OT_pick_absolute_path(bpy.types.Operator):
                 folder.project_root = self.directory
         return {'FINISHED'}
 
+class AUTOMATON_OT_cooldown_icon(bpy.types.Operator):
+    bl_idname = "automaton.cooldown_icon"
+    bl_label = "Cooldown"
+    bl_description = "Cooldown tooltip"
+    bl_options = {'INTERNAL'}
+    
+    message: bpy.props.StringProperty()
+    
+    @classmethod
+    def description(cls, context, properties):
+        if properties and properties.message:
+            return properties.message
+        return "Cooldown Info"
+        
+    def execute(self, context):
+        return {'FINISHED'}
+
+class AUTOMATON_OT_filter_icon(bpy.types.Operator):
+    bl_idname = "automaton.filter_icon"
+    bl_label = "Filters"
+    bl_description = "Filters tooltip"
+    bl_options = {'INTERNAL'}
+    
+    message: bpy.props.StringProperty()
+    
+    @classmethod
+    def description(cls, context, properties):
+        if properties and properties.message:
+            return properties.message
+        return "Filters Info"
+        
+    def execute(self, context):
+        return {'FINISHED'}
+
 classes = (
     AUTOMATON_OT_run_script,
     AUTOMATON_OT_add_folder,
@@ -366,4 +400,6 @@ classes = (
     AUTOMATON_OT_toggle_local_trigger,
     AUTOMATON_OT_pick_path,
     AUTOMATON_OT_pick_absolute_path,
+    AUTOMATON_OT_cooldown_icon,
+    AUTOMATON_OT_filter_icon,
 )

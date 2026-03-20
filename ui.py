@@ -60,9 +60,16 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         handler_row = info_row.row(align=True)
         handler_row.alignment = 'RIGHT'
         if getattr(item, 'cooldown_hours', 0.0) > 0.0:
-            handler_row.label(text="", icon='TIME')
-        if item.file_filter or item.file_exclude:
-            handler_row.label(text="", icon='FILTER')
+            cd = item.cooldown_hours
+            hr_str = "hour" if cd == 1.0 else "hours"
+            handler_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
+            
+        if getattr(item, 'file_filter', "") or getattr(item, 'file_exclude', ""):
+            msg = []
+            if getattr(item, 'file_filter', ""): msg.append(f"In: {item.file_filter}")
+            if getattr(item, 'file_exclude', ""): msg.append(f"Out: {item.file_exclude}")
+            handler_row.operator("automaton.filter_icon", text="", icon='FILTER', emboss=False).message = " | ".join(msg)
+            
         handler_row.label(text=handler_label)
 
 
@@ -89,9 +96,16 @@ class AUTOMATON_UL_inherited_rules(bpy.types.UIList):
         handler_row = info_row.row(align=True)
         handler_row.alignment = 'RIGHT'
         if getattr(item, 'cooldown_hours', 0.0) > 0.0:
-            handler_row.label(text="", icon='TIME')
-        if item.file_filter or item.file_exclude:
-            handler_row.label(text="", icon='FILTER')
+            cd = item.cooldown_hours
+            hr_str = "hour" if cd == 1.0 else "hours"
+            handler_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
+            
+        if getattr(item, 'file_filter', "") or getattr(item, 'file_exclude', ""):
+            msg = []
+            if getattr(item, 'file_filter', ""): msg.append(f"In: {item.file_filter}")
+            if getattr(item, 'file_exclude', ""): msg.append(f"Out: {item.file_exclude}")
+            handler_row.operator("automaton.filter_icon", text="", icon='FILTER', emboss=False).message = " | ".join(msg)
+            
         handler_row.label(text=handler_label)
 
 def draw_rule_details(layout, rule):
@@ -468,10 +482,13 @@ class AUTOMATON_PT_panel_base:
                 info_row.enabled = not is_disabled
                 info_row.alignment = 'LEFT'
                 
-                # Check for cooldown dynamically since these are dict objects now
+                # Check for cooldown dynamically and apply tooltip
                 if getattr(r, 'cooldown_hours', 0.0) > 0.0:
-                    info_row.label(text="", icon='TIME')
-                info_row.label(text=f"Trigger: {trigger_name}", icon='TIME')
+                    cd = getattr(r, 'cooldown_hours', 0.0)
+                    hr_str = "hour" if cd == 1.0 else "hours"
+                    info_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
+                    
+                info_row.label(text=f"Trigger: {trigger_name}")
         return True
 
     def draw(self, context):
