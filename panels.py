@@ -104,41 +104,71 @@ class AUTOMATON_PT_panel_base:
         has_valid_scripts = False
         
         for folder in prefs.folders:
-            if not folder.project_root or not abs_blend_path: continue
-            abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
-            if not abs_project_root.endswith(os.sep): abs_project_root += os.sep
-            if not abs_blend_path.startswith(abs_project_root): continue
+            is_current_project = False
+            if folder.project_root and abs_blend_path:
+                abs_project_root = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root)))
+                if not abs_project_root.endswith(os.sep): abs_project_root += os.sep
+                if abs_blend_path.startswith(abs_project_root):
+                    is_current_project = True
                 
             scripts_dir = core.get_scripts_dir(folder)
             if scripts_dir and os.path.isdir(scripts_dir):
                 active_rules = []
-                best_sp_match_len = -1
-                best_sp = None
+                added_ids = set()
                 
-                for sp in folder.subpaths:
-                    if not sp.rel_path: continue
-                    abs_sp = os.path.normcase(os.path.abspath(os.path.join(bpy.path.abspath(folder.project_root), sp.rel_path)))
-                    if not abs_sp.endswith(os.sep): abs_sp += os.sep
-                    if abs_blend_path.startswith(abs_sp):
-                        if len(abs_sp) > best_sp_match_len:
-                            best_sp_match_len = len(abs_sp)
-                            best_sp = sp
-                            
-                if best_sp:
-                    disabled_ids = [f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}" for r in best_sp.inherited_rules if not r.enabled]
-                    disabled_ids.extend([d.rule_id for d in best_sp.disabled_project_rules])
-                    for r in folder.rules:
-                        r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
-                        if r_id not in disabled_ids:
+                if is_current_project:
+                    best_sp_match_len = -1
+                    best_sp = None
+                    
+                    for sp in folder.subpaths:
+                        if not sp.rel_path: continue
+                        abs_sp = os.path.normcase(os.path.abspath(os.path.join(bpy.path.abspath(folder.project_root), sp.rel_path)))
+                        if not abs_sp.endswith(os.sep): abs_sp += os.sep
+                        if abs_blend_path.startswith(abs_sp):
+                            if len(abs_sp) > best_sp_match_len:
+                                best_sp_match_len = len(abs_sp)
+                                best_sp = sp
+                                
+                    if best_sp:
+                        disabled_ids = [f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}" for r in best_sp.inherited_rules if not r.enabled]
+                        disabled_ids.extend([d.rule_id for d in best_sp.disabled_project_rules])
+                        for r in folder.rules:
+                            r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
+                            if r_id not in disabled_ids:
+                                active_rules.append(r)
+                                added_ids.add(r_id)
+                        for r in best_sp.rules:
+                            r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
+                            if r_id not in added_ids:
+                                active_rules.append(r)
+                                added_ids.add(r_id)
+                    else:
+                        for r in folder.rules:
+                            r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
                             active_rules.append(r)
-                    for r in best_sp.rules:
-                        active_rules.append(r)
-                else:
-                    active_rules = [r for r in folder.rules]
+                            added_ids.add(r_id)
+
+                # Add rules specifically configured to run globally
+                for r in folder.rules:
+                    if getattr(r, "run_globally", False):
+                        r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
+                        if r_id not in added_ids:
+                            active_rules.append(r)
+                            added_ids.add(r_id)
+                for sp in folder.subpaths:
+                    for r in sp.rules:
+                        if getattr(r, "run_globally", False):
+                            r_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
+                            if r_id not in added_ids:
+                                active_rules.append(r)
+                                added_ids.add(r_id)
                 
-                title = folder.name if folder.name else (os.path.basename(scripts_dir) or scripts_dir)
-                if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
-                    has_valid_scripts = True
+                if active_rules:
+                    title = folder.name if folder.name else (os.path.basename(scripts_dir) or scripts_dir)
+                    if not is_current_project:
+                        title += " (Global)"
+                    if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
+                        has_valid_scripts = True
                     
         if prefs.general_scripts_path:
             scripts_dir = bpy.path.abspath(prefs.general_scripts_path)

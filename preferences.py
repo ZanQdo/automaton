@@ -76,6 +76,9 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         if getattr(item, 'run_in_projects', False):
             handler_row.operator("automaton.filter_icon", text="", icon='WORLD', emboss=False).message = "Runs in all Projects"
             
+        if getattr(item, 'run_globally', False):
+            handler_row.operator("automaton.filter_icon", text="", icon='WORLD', emboss=False).message = "Runs Globally"
+            
         handler_row.label(text=handler_label)
 
 
@@ -112,9 +115,16 @@ class AUTOMATON_UL_inherited_rules(bpy.types.UIList):
             if getattr(item, 'file_exclude', ""): msg.append(f"Exclude: {item.file_exclude}")
             handler_row.operator("automaton.filter_icon", text="", icon='FILTER', emboss=False).message = " | ".join(msg)
             
+        if getattr(item, 'run_in_projects', False):
+            handler_row.operator("automaton.filter_icon", text="", icon='WORLD', emboss=False).message = "Runs in all Projects"
+            
+        if getattr(item, 'run_globally', False):
+            handler_row.operator("automaton.filter_icon", text="", icon='WORLD', emboss=False).message = "Runs Globally"
+            
         handler_row.label(text=handler_label)
 
-def draw_rule_details(layout, rule, is_global=False):
+
+def draw_rule_details(layout, rule, show_run_in_projects=False, show_run_globally=False):
     """Draws a clean property split form for the selected rule in the UIList"""
     box = layout.box()
     if not rule:
@@ -139,8 +149,10 @@ def draw_rule_details(layout, rule, is_global=False):
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     draw_row("file_filter", "Include Filters", 'FILTER')
     draw_row("file_exclude", "Exclude Filters", 'FILTER')
-    if is_global:
+    if show_run_in_projects:
         draw_row("run_in_projects", "Run in Projects", 'WORLD')
+    if show_run_globally:
+        draw_row("run_globally", "Run Globally", 'WORLD')
 
 
 # ------------------------------------------------------------------------
@@ -262,7 +274,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
 
         # Rule Details Panel
         if len(self.general_rules) > 0 and self.general_active_index < len(self.general_rules):
-            draw_rule_details(col, self.general_rules[self.general_active_index], is_global=True)
+            draw_rule_details(col, self.general_rules[self.general_active_index], show_run_in_projects=True)
 
     def draw_project_configs(self, layout):
         proj_col = layout.column(align=True)
@@ -361,7 +373,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         down_op.direction = 'DOWN'
         
         if len(folder.rules) > 0 and folder.active_rule_index < len(folder.rules):
-            draw_rule_details(col, folder.rules[folder.active_rule_index], is_global=False)
+            draw_rule_details(col, folder.rules[folder.active_rule_index], show_run_globally=True)
             
         col.separator()
         
@@ -400,7 +412,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             sp_col.separator()
             
         # Subpath specific rules
-        sp_col.label(text="Additional Triggers:", icon='PLUS')
+        sp_col.label(text="Subpath Triggers:", icon='TIME')
         
         list_row = sp_col.row()
         list_row.template_list("AUTOMATON_UL_rules", "", sp, "rules", sp, "active_rule_index", rows=3)
@@ -426,7 +438,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         sp_down_op.direction = 'DOWN'
 
         if len(sp.rules) > 0 and sp.active_rule_index < len(sp.rules):
-            draw_rule_details(sp_col, sp.rules[sp.active_rule_index], is_global=False)
+            draw_rule_details(sp_col, sp.rules[sp.active_rule_index])
 
 classes = (
     AUTOMATON_UL_rules,

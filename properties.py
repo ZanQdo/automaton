@@ -192,6 +192,12 @@ class AutomatonRule(bpy.types.PropertyGroup):
         default=False,
         update=trigger_save
     )
+    run_globally: bpy.props.BoolProperty(
+        name="Run Globally",
+        description="If enabled, this project trigger will execute on ALL files, even outside this project",
+        default=False,
+        update=trigger_save
+    )
     enabled: bpy.props.BoolProperty(
         name="Enabled",
         default=True,
@@ -205,6 +211,7 @@ class AutomatonInheritedRule(bpy.types.PropertyGroup):
     file_exclude: bpy.props.StringProperty()
     cooldown_hours: bpy.props.FloatProperty()
     run_in_projects: bpy.props.BoolProperty(default=False)
+    run_globally: bpy.props.BoolProperty(default=False)
     enabled: bpy.props.BoolProperty(name="Enabled", default=True, update=trigger_save)
     is_inherited: bpy.props.BoolProperty(default=True)
 
