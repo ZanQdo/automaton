@@ -107,31 +107,36 @@ def save_config_data(scripts_dir, rules, project_name="", subpaths=None):
         return
         
     data = {"name": project_name, "rules": [], "subpaths": []}
+    is_global = not bool(project_name)
     
     for rule in rules:
-        data["rules"].append({
+        rule_data = {
             "script_file": rule.script_file,
             "handler_type": rule.handler_type,
             "file_filter": rule.file_filter,
             "file_exclude": rule.file_exclude,
             "cooldown_hours": getattr(rule, "cooldown_hours", 0.0),
-            "run_in_projects": getattr(rule, "run_in_projects", False),
-            "run_globally": getattr(rule, "run_globally", False),
             "enabled": rule.enabled
-        })
+        }
+        
+        if is_global:
+            rule_data["run_in_projects"] = getattr(rule, "run_in_projects", False)
+        else:
+            rule_data["run_globally"] = getattr(rule, "run_globally", False)
+            
+        data["rules"].append(rule_data)
         
     if subpaths:
         for sp in subpaths:
             sp_data = {"rel_path": sp.rel_path, "rules": [], "inherited_overrides": []}
             for rule in sp.rules:
+                # Subpaths don't use run_in_projects or run_globally in the UI, so we omit both
                 sp_data["rules"].append({
                     "script_file": rule.script_file,
                     "handler_type": rule.handler_type,
                     "file_filter": rule.file_filter,
                     "file_exclude": rule.file_exclude,
                     "cooldown_hours": getattr(rule, "cooldown_hours", 0.0),
-                    "run_in_projects": getattr(rule, "run_in_projects", False),
-                    "run_globally": getattr(rule, "run_globally", False),
                     "enabled": rule.enabled
                 })
             for inh in sp.inherited_rules:
