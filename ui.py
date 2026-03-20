@@ -445,45 +445,61 @@ class AUTOMATON_PT_panel_base:
             return False
             
         box = layout.box()
-        box.label(text=title, icon='FILE_FOLDER')
+        
+        # Clean folder header
+        header_row = box.row()
+        header_row.label(text=title, icon='FILE_FOLDER')
         
         col = box.column()
         scene = context.scene
         disabled_local = [d.trigger_id for d in scene.automaton_disabled_triggers]
 
         for py_file in sorted(valid_scripts.keys()):
-            script_box = col.box()
+            script_col = col.column(align=True)
+            
             full_path = os.path.join(scripts_dir, py_file)
             display_name = os.path.splitext(py_file)[0]
             
-            op = script_box.operator("automaton.run_script", text=display_name, icon='PLAY')
+            # Big playable script button
+            btn_row = script_col.row(align=True)
+            btn_row.scale_y = 1.2
+            op = btn_row.operator("automaton.run_script", text=display_name, icon='PLAY')
             op.filepath = full_path
             
             active_triggers = [r for r in valid_scripts[py_file] if getattr(r, 'enabled', True)]
-            for r in active_triggers:
-                trigger_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
-                is_disabled = trigger_id in disabled_local
-                try:
-                    trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
-                except (KeyError, AttributeError):
-                    trigger_name = r.handler_type
+            if active_triggers:
+                # Sub-list of triggers cleanly indented below the script
+                for r in active_triggers:
+                    trigger_id = f"{r.script_file}:{r.handler_type}:{getattr(r, 'file_filter', '')}:{getattr(r, 'file_exclude', '')}"
+                    is_disabled = trigger_id in disabled_local
+                    try:
+                        trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
+                    except (KeyError, AttributeError):
+                        trigger_name = r.handler_type
+                        
+                    trig_row = script_col.row(align=True)
                     
-                trigger_row = script_box.row(align=True)
-                icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
-                toggle_op = trigger_row.operator("automaton.toggle_local_trigger", text="", icon=icon, emboss=False)
-                toggle_op.trigger_id = trigger_id
-                
-                info_row = trigger_row.row()
-                info_row.enabled = not is_disabled
-                info_row.alignment = 'LEFT'
-                
-                # Check for cooldown dynamically and apply tooltip
-                if getattr(r, 'cooldown_hours', 0.0) > 0.0:
-                    cd = getattr(r, 'cooldown_hours', 0.0)
-                    hr_str = "hour" if cd == 1.0 else "hours"
-                    info_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
+                    # Create an indent
+                    trig_row.separator(factor=2.0)
                     
-                info_row.label(text=f"Trigger: {trigger_name}")
+                    icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
+                    toggle_op = trig_row.operator("automaton.toggle_local_trigger", text="", icon=icon, emboss=False)
+                    toggle_op.trigger_id = trigger_id
+                    
+                    info_row = trig_row.row(align=True)
+                    info_row.enabled = not is_disabled
+                    
+                    # Optional Icons (Cooldown)
+                    if getattr(r, 'cooldown_hours', 0.0) > 0.0:
+                        cd = getattr(r, 'cooldown_hours', 0.0)
+                        hr_str = "h" if cd == 1.0 else "h"
+                        info_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g}{hr_str}"
+                        
+                    info_row.label(text=trigger_name)
+                    
+            # A little space before the next script
+            col.separator(factor=0.5)
+            
         return True
 
     def draw(self, context):
@@ -552,11 +568,12 @@ class AUTOMATON_PT_panel_base:
 
         if len(prefs.folders) == 0 and not prefs.general_scripts_path:
             layout.label(text="No configuration added.", icon='ERROR')
-            layout.operator("preferences.addon_show", text="Open Preferences").module = __package__
+            layout.operator("preferences.addon_show", text="Open Preferences", icon='PREFERENCES').module = __package__
             return
             
         if not has_valid_scripts:
-            layout.label(text="No python scripts found for current context.")
+            layout.label(text="No active scripts found", icon='INFO')
+            layout.label(text="for this file's context.")
 
 class AUTOMATON_PT_view3d_panel(AUTOMATON_PT_panel_base, bpy.types.Panel):
     bl_idname = "AUTOMATON_PT_view3d_panel"
