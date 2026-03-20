@@ -66,8 +66,8 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
             
         if getattr(item, 'file_filter', "") or getattr(item, 'file_exclude', ""):
             msg = []
-            if getattr(item, 'file_filter', ""): msg.append(f"In: {item.file_filter}")
-            if getattr(item, 'file_exclude', ""): msg.append(f"Out: {item.file_exclude}")
+            if getattr(item, 'file_filter', ""): msg.append(f"Include: {item.file_filter}")
+            if getattr(item, 'file_exclude', ""): msg.append(f"Exclude: {item.file_exclude}")
             handler_row.operator("automaton.filter_icon", text="", icon='FILTER', emboss=False).message = " | ".join(msg)
             
         handler_row.label(text=handler_label)
@@ -102,8 +102,8 @@ class AUTOMATON_UL_inherited_rules(bpy.types.UIList):
             
         if getattr(item, 'file_filter', "") or getattr(item, 'file_exclude', ""):
             msg = []
-            if getattr(item, 'file_filter', ""): msg.append(f"In: {item.file_filter}")
-            if getattr(item, 'file_exclude', ""): msg.append(f"Out: {item.file_exclude}")
+            if getattr(item, 'file_filter', ""): msg.append(f"Include: {item.file_filter}")
+            if getattr(item, 'file_exclude', ""): msg.append(f"Exclude: {item.file_exclude}")
             handler_row.operator("automaton.filter_icon", text="", icon='FILTER', emboss=False).message = " | ".join(msg)
             
         handler_row.label(text=handler_label)
@@ -467,11 +467,6 @@ class AUTOMATON_PT_panel_base:
                     trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
                 except (KeyError, AttributeError):
                     trigger_name = r.handler_type
-                    
-                if getattr(r, 'file_filter', ''):
-                    trigger_name += f" [Run in: {r.file_filter}]"
-                if getattr(r, 'file_exclude', ''):
-                    trigger_name += f" [Skip: {r.file_exclude}]"
                     
                 trigger_row = script_box.row(align=True)
                 icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
