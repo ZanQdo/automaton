@@ -9,12 +9,14 @@ if "bpy" in locals():
         importlib.reload(properties)
     if "operators" in locals():
         importlib.reload(operators)
-    if "ui" in locals():
-        importlib.reload(ui)
+    if "preferences" in locals():
+        importlib.reload(preferences)
+    if "panels" in locals():
+        importlib.reload(panels)
     if "handlers" in locals():
         importlib.reload(handlers)
 
-from . import core, properties, operators, ui, handlers
+from . import core, properties, operators, preferences, panels, handlers
 import addon_utils
 
 # ------------------------------------------------------------------------
@@ -50,8 +52,8 @@ def sync_ui_with_configs():
     if prefs and hasattr(prefs, 'preferences'):
         addon_prefs = prefs.preferences
         
-        if ui.AUTOMATON_PT_view3d_panel.bl_category != addon_prefs.panel_tab_name:
-            ui.update_panel_category(addon_prefs, bpy.context)
+        if panels.AUTOMATON_PT_view3d_panel.bl_category != addon_prefs.panel_tab_name:
+            preferences.update_panel_category(addon_prefs, bpy.context)
         
         if len(addon_prefs.folders) == 0:
             kitsu_root = core.get_kitsu_project_root(bpy.context)
@@ -68,12 +70,14 @@ def sync_ui_with_configs():
     return None
 
 def register():
-    # Register in strictly dependent order: Properties -> Operators -> UI
+    # Register in strictly dependent order: Properties -> Operators -> Preferences -> Panels
     for cls in properties.classes:
         bpy.utils.register_class(cls)
     for cls in operators.classes:
         bpy.utils.register_class(cls)
-    for cls in ui.classes:
+    for cls in preferences.classes:
+        bpy.utils.register_class(cls)
+    for cls in panels.classes:
         bpy.utils.register_class(cls)
     
     # Add to Blender's footer (Status Bar)
@@ -98,7 +102,9 @@ def unregister():
     handlers.unregister_handlers()
     
     # Unregister in reverse order
-    for cls in reversed(ui.classes):
+    for cls in reversed(panels.classes):
+        bpy.utils.unregister_class(cls)
+    for cls in reversed(preferences.classes):
         bpy.utils.unregister_class(cls)
     for cls in reversed(operators.classes):
         bpy.utils.unregister_class(cls)
