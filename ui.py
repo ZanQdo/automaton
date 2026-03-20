@@ -444,13 +444,11 @@ class AUTOMATON_PT_panel_base:
         if not valid_scripts:
             return False
             
-        box = layout.box()
-        
         # Clean folder header
-        header_row = box.row()
+        header_row = layout.row()
         header_row.label(text=title, icon='FILE_FOLDER')
         
-        col = box.column()
+        col = layout.column()
         scene = context.scene
         disabled_local = [d.trigger_id for d in scene.automaton_disabled_triggers]
 
@@ -500,6 +498,7 @@ class AUTOMATON_PT_panel_base:
             # A little space before the next script
             col.separator(factor=0.5)
             
+        layout.separator()
         return True
 
     def draw(self, context):
