@@ -30,7 +30,7 @@ class AUTOMATON_PT_panel_base:
         
         col = layout.column()
         scene = context.scene
-        disabled_local = [d.trigger_id for d in scene.automaton_disabled_triggers]
+        disabled_local = [d.rule_id for d in scene.automaton_disabled_rules]
 
         for py_file in sorted(valid_scripts.keys()):
             script_col = col.column(align=True)
@@ -44,25 +44,25 @@ class AUTOMATON_PT_panel_base:
             op = btn_row.operator("automaton.run_script", text=display_name, icon='PLAY')
             op.filepath = full_path
             
-            trigger_list = [r for r in valid_scripts[py_file] if getattr(r, 'enabled', True)]
-            if trigger_list:
-                for r in trigger_list:
-                    trigger_id = core.get_rule_id(r)
-                    is_disabled = trigger_id in disabled_local
+            rule_list = [r for r in valid_scripts[py_file] if getattr(r, 'enabled', True)]
+            if rule_list:
+                for r in rule_list:
+                    rule_id = core.get_rule_id(r)
+                    is_disabled = rule_id in disabled_local
                     
                     try:
-                        trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
+                        rule_trigger_name = r.bl_rna.properties['handler_type'].enum_items[r.handler_type].name
                     except (KeyError, AttributeError):
-                        trigger_name = r.handler_type
+                        rule_trigger_name = r.handler_type
                         
-                    trig_row = script_col.row(align=True)
-                    trig_row.separator(factor=2.0)
+                    rule_row = script_col.row(align=True)
+                    rule_row.separator(factor=2.0)
                     
                     icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
-                    toggle_op = trig_row.operator("automaton.toggle_local_trigger", text="", icon=icon, emboss=False)
-                    toggle_op.trigger_id = trigger_id
+                    toggle_op = rule_row.operator("automaton.toggle_local_rule", text="", icon=icon, emboss=False)
+                    toggle_op.rule_id = rule_id
                     
-                    info_row = trig_row.row(align=True)
+                    info_row = rule_row.row(align=True)
                     info_row.enabled = not is_disabled
                     
                     # Optional Icons (Cooldown)
@@ -71,7 +71,7 @@ class AUTOMATON_PT_panel_base:
                         hr_str = "h" if cd == 1.0 else "h"
                         info_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g}{hr_str}"
                         
-                    info_row.label(text=trigger_name)
+                    info_row.label(text=rule_trigger_name)
                     
             col.separator(factor=0.5)
             

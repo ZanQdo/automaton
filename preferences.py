@@ -105,12 +105,12 @@ def draw_rule_details(layout, rule, folder_idx):
             clear_op.is_rule_prop = True
         
     draw_row("script_file", "Script", 'TEXT')
-    draw_row("handler_type", "Event", 'PLAY')
+    draw_row("handler_type", "Trigger", 'PLAY')
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     
     col.separator()
-    draw_row("dir_scope_include", "Scope (Include)", 'FOLDER_REDIRECT', is_relative_path=True, show_clear=True)
-    draw_row("dir_scope_exclude", "Scope (Exclude)", 'X', is_relative_path=True, show_clear=True)
+    draw_row("dir_scope_include", "Scope Include", 'FOLDER_REDIRECT', is_relative_path=True, show_clear=True)
+    draw_row("dir_scope_exclude", "Scope Exclude", 'X', is_relative_path=True, show_clear=True)
     
     col.separator()
     draw_row("file_filter", "File Include", 'FILE_BLEND', show_clear=True)
@@ -163,7 +163,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
     def draw_project_configs(self, layout):
         proj_col = layout.column(align=True)
         proj_col.label(text="Project Configurations:")
-        proj_col.label(text="Set up separate flat-list rulesers for multiple project roots.", icon='INFO')
+        proj_col.label(text="Set up separate flat-list rules for multiple project roots.", icon='INFO')
         
         row = layout.row()
         row.operator("automaton.add_folder", text="Add New Project", icon='NEWFOLDER')
@@ -232,7 +232,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         col.separator()
         
         t_col = col.column()
-        t_col.label(text="Trigger List:", icon='TIME')
+        t_col.label(text="Rules List:", icon='TIME')
         
         list_row = t_col.row()
         list_row.template_list("AUTOMATON_UL_rules", "", folder, "rules", folder, "active_rule_index", rows=5)

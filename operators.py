@@ -74,7 +74,7 @@ class AUTOMATON_OT_remove_folder(bpy.types.Operator):
 class AUTOMATON_OT_add_rule(bpy.types.Operator):
     bl_idname = "automaton.add_rule"
     bl_label = "Add Rule"
-    bl_description = "Add a new trigger rule to the list"
+    bl_description = "Add a new rule to the list"
     folder_index: bpy.props.IntProperty()
     
     def execute(self, context):
@@ -91,7 +91,7 @@ class AUTOMATON_OT_add_rule(bpy.types.Operator):
 class AUTOMATON_OT_remove_rule(bpy.types.Operator):
     bl_idname = "automaton.remove_rule"
     bl_label = "Remove Rule"
-    bl_description = "Delete the currently selected trigger rule"
+    bl_description = "Delete the currently selected rule"
     folder_index: bpy.props.IntProperty()
     
     def execute(self, context):
@@ -110,7 +110,7 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
 class AUTOMATON_OT_move_rule(bpy.types.Operator):
     bl_idname = "automaton.move_rule"
     bl_label = "Move Rule"
-    bl_description = "Move the selected trigger rule up or down in the list"
+    bl_description = "Move the selected rule up or down in the list"
     folder_index: bpy.props.IntProperty()
     direction: bpy.props.EnumProperty(items=[('UP', 'Up', ''), ('DOWN', 'Down', '')])
     
@@ -156,24 +156,24 @@ class AUTOMATON_OT_clear_string(bpy.types.Operator):
                 folder.scripts_rel_path = ""
         return {'FINISHED'}
 
-class AUTOMATON_OT_toggle_local_trigger(bpy.types.Operator):
-    bl_idname = "automaton.toggle_local_trigger"
-    bl_label = "Toggle Local Trigger"
-    bl_description = "Enable or disable this trigger strictly for the current blend file scene"
-    trigger_id: bpy.props.StringProperty()
+class AUTOMATON_OT_toggle_local_rule(bpy.types.Operator):
+    bl_idname = "automaton.toggle_local_rule"
+    bl_label = "Toggle Local Rule"
+    bl_description = "Enable or disable this rule strictly for the current blend file scene"
+    rule_id: bpy.props.StringProperty()
     
     def execute(self, context):
         scene = context.scene
         idx = -1
-        for i, item in enumerate(scene.automaton_disabled_triggers):
-            if item.trigger_id == self.trigger_id:
+        for i, item in enumerate(scene.automaton_disabled_rules):
+            if item.rule_id == self.rule_id:
                 idx = i
                 break
         if idx != -1:
-            scene.automaton_disabled_triggers.remove(idx)
+            scene.automaton_disabled_rules.remove(idx)
         else:
-            new_item = scene.automaton_disabled_triggers.add()
-            new_item.trigger_id = self.trigger_id
+            new_item = scene.automaton_disabled_rules.add()
+            new_item.rule_id = self.rule_id
         return {'FINISHED'}
 
 class AUTOMATON_OT_pick_absolute_path(bpy.types.Operator):
@@ -366,7 +366,7 @@ classes = (
     AUTOMATON_OT_remove_rule,
     AUTOMATON_OT_move_rule,
     AUTOMATON_OT_clear_string,
-    AUTOMATON_OT_toggle_local_trigger,
+    AUTOMATON_OT_toggle_local_rule,
     AUTOMATON_OT_pick_absolute_path,
     AUTOMATON_OT_pick_path,
     AUTOMATON_OT_pick_rule_path,

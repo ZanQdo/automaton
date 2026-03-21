@@ -207,11 +207,11 @@ def save_history(data):
 #    App Handlers logic
 # ------------------------------------------------------------------------
 
-def execute_triggers(folder, scripts_dir, handler_name, rules_list):
+def execute_rules(folder, scripts_dir, handler_name, rules_list):
     scene = bpy.context.scene
     disabled_local_ids = []
-    if scene and hasattr(scene, "automaton_disabled_triggers"):
-        disabled_local_ids = [d.trigger_id for d in scene.automaton_disabled_triggers]
+    if scene and hasattr(scene, "automaton_disabled_rules"):
+        disabled_local_ids = [d.rule_id for d in scene.automaton_disabled_rules]
         
     current_file = bpy.data.filepath
 
@@ -239,15 +239,15 @@ def execute_triggers(folder, scripts_dir, handler_name, rules_list):
             continue
         
         # Check local overrides (UI Toggles)
-        local_trigger_id = get_rule_id(rule)
-        if local_trigger_id in disabled_local_ids:
+        local_rule_id = get_rule_id(rule)
+        if local_rule_id in disabled_local_ids:
             continue
 
         # Check Cooldown logic
         cooldown_hours = rule.get('cooldown_hours', 0.0)
         if cooldown_hours > 0.0:
             if history is None: history = load_history()
-            last_run = history.get(local_trigger_id, 0.0)
+            last_run = history.get(local_rule_id, 0.0)
             if (current_time - last_run) < (cooldown_hours * 3600.0):
                 continue
 
@@ -262,7 +262,7 @@ def execute_triggers(folder, scripts_dir, handler_name, rules_list):
                     
                 if cooldown_hours > 0.0:
                     if history is None: history = load_history()
-                    history[local_trigger_id] = current_time
+                    history[local_rule_id] = current_time
                     history_modified = True
 
             except Exception as e:
@@ -292,5 +292,5 @@ def run_automated_scripts(handler_name, addon_id="automaton"):
                 rules_to_run = data if isinstance(data, list) else data.get("rules", [])
                 
                 if rules_to_run:
-                    execute_triggers(folder, scripts_dir, handler_name, rules_to_run)
+                    execute_rules(folder, scripts_dir, handler_name, rules_to_run)
             except: pass

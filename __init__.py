@@ -83,7 +83,7 @@ def register():
     # Add to Blender's footer (Status Bar)
     bpy.types.STATUSBAR_HT_header.append(draw_statusbar)
     
-    bpy.types.Scene.automaton_disabled_triggers = bpy.props.CollectionProperty(type=properties.AutomatonLocalOverride)
+    bpy.types.Scene.automaton_disabled_rules = bpy.props.CollectionProperty(type=properties.AutomatonLocalOverride)
     
     handlers.register_handlers()
     # Execute sync once shortly after addon loads
@@ -93,7 +93,7 @@ def unregister():
     if bpy.app.timers.is_registered(sync_ui_with_configs):
         bpy.app.timers.unregister(sync_ui_with_configs)
     
-    del bpy.types.Scene.automaton_disabled_triggers
+    del bpy.types.Scene.automaton_disabled_rules
     
     # Remove from Blender's footer (Status Bar)
     bpy.types.STATUSBAR_HT_header.remove(draw_statusbar)

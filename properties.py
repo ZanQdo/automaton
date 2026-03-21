@@ -96,7 +96,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
         update=trigger_save
     )
     handler_type: bpy.props.EnumProperty(
-        name="Event",
+        name="Trigger",
         items=[
             ('animation_playback_pre', "Before Animation Playback", "Run before starting animation playback"),
             ('animation_playback_post', "After Animation Playback", "Run after ending animation playback"),
@@ -167,7 +167,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
     )
 
 class AutomatonLocalOverride(bpy.types.PropertyGroup):
-    trigger_id: bpy.props.StringProperty()
+    rule_id: bpy.props.StringProperty()
 
 class AutomatonFolder(bpy.types.PropertyGroup):
     name: bpy.props.StringProperty(
