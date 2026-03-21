@@ -213,30 +213,29 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         
         path_box = col.box()
         path_col = path_box.column(align=True)
-        path_col.use_property_split = True
-        path_col.use_property_decorate = False
         
-        root_row = path_col.row(align=True)
-        root_row.prop(folder, "project_root", text="Project Root")
-        
-        pick_root_op = root_row.operator("automaton.pick_absolute_path", icon='FILE_FOLDER', text="")
-        pick_root_op.target = "project_root"
-        pick_root_op.folder_index = folder_idx
-        
-        clear_root_op = root_row.operator("automaton.clear_string", icon='X', text="")
-        clear_root_op.target = "project_root"
-        clear_root_op.folder_index = folder_idx
-        
-        script_row = path_col.row(align=True)
-        script_row.prop(folder, "scripts_rel_path", text="Scripts Sub-path")
-        
-        pick_op = script_row.operator("automaton.pick_path", icon='FILE_FOLDER', text="")
-        pick_op.target = "scripts_rel_path"
-        pick_op.folder_index = folder_idx
-        
-        clear_path_op = script_row.operator("automaton.clear_string", icon='X', text="")
-        clear_path_op.target = "scripts_rel_path"
-        clear_path_op.folder_index = folder_idx
+        # Consistent manual splitting to match Rule Details width
+        def draw_path_row(prop_name, label_text, icon_name, target_op):
+            split = path_col.split(factor=0.35)
+            left = split.row()
+            left.alignment = 'RIGHT'
+            left.label(text=label_text)
+            
+            right = split.row(align=True)
+            right.label(icon=icon_name)
+            right.prop(folder, prop_name, text="")
+            
+            pick_op = right.operator(target_op, icon='FILE_FOLDER', text="")
+            pick_op.target = prop_name
+            pick_op.folder_index = folder_idx
+            
+            clear_op = right.operator("automaton.clear_string", icon='X', text="")
+            clear_op.target = prop_name
+            clear_op.folder_index = folder_idx
+            clear_op.is_rule_prop = False
+
+        draw_path_row("project_root", "Project Root", 'FILE_FOLDER', "automaton.pick_absolute_path")
+        draw_path_row("scripts_rel_path", "Scripts Sub-path", 'FILE_FOLDER', "automaton.pick_path")
         
         scripts_dir = core.get_scripts_dir(folder)
         if not scripts_dir or not os.path.isdir(scripts_dir):
