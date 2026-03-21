@@ -86,9 +86,10 @@ def draw_rule_details(layout, rule, folder_idx):
     
     def draw_row(prop_name, label_text, icon_name, is_relative_path=False, show_clear=False):
         split = col.split(factor=0.35)
-        left = split.row()
+        left = split.row(align=True)
         left.alignment = 'RIGHT'
         left.label(text=label_text)
+            
         right = split.row(align=True)
         right.label(icon=icon_name)
         right.prop(rule, prop_name, text="")
@@ -158,10 +159,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         name="Show in Sequence Editor",
         default=True
     )
-    show_help: bpy.props.BoolProperty(
-        name="Show Help",
-        default=False
-    )
     
     folders: bpy.props.CollectionProperty(type=properties.AutomatonFolder)
 
@@ -169,8 +166,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         layout = self.layout
         
         self.draw_general_settings(layout)
-        layout.separator()
-        self.draw_help(layout)
         layout.separator()
         self.draw_project_configs(layout)
 
@@ -185,35 +180,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         col.prop(self, "panel_tab_name")
         col.prop(self, "show_in_view3d")
         col.prop(self, "show_in_vse")
-
-    def draw_help(self, layout):
-        box = layout.box()
-        row = box.row(align=True)
-        row.prop(self, "show_help", icon='TRIA_DOWN' if self.show_help else 'TRIA_RIGHT', text="", emboss=False)
-        row.label(text="Help: Wildcards & Filtering", icon='HELP')
-
-        if self.show_help:
-            col = box.column(align=False)
-            col.label(text="Paths and file names are matched using standard wildcards:")
-            
-            # Syntax box
-            syntax_box = col.box()
-            syntax_box.label(text="Syntax:", icon='TEXT')
-            syntax_box.label(text="  * = Matches everything (e.g., '*_rig.blend' matches 'char_rig.blend')")
-            syntax_box.label(text="  ?  = Matches any single character (e.g., 'shot_0?.blend' matches 'shot_01.blend')")
-            syntax_box.label(text="  // = Starts match strictly from Project Root (e.g., '//assets/' only matches the root assets folder)")
-            
-            # Auto-wildcards box
-            auto_box = col.box()
-            auto_box.label(text="Auto-Wildcards (Smart Matching):", icon='LIGHT')
-            auto_box.label(text="If no explicit wildcards (*, ?) are used, they are added automatically:")
-            auto_box.label(text="  • 'chars'  becomes  '*chars*'")
-            auto_box.label(text="  • '//assets'  becomes  '//assets/*'")
-            
-            # Multiples box
-            multi_box = col.box()
-            multi_box.label(text="Multiple Filters:", icon='LINENUMBERS_ON')
-            multi_box.label(text="Separate multiple conditions with commas. (e.g., 'rig, proxy, //assets')")
 
     def draw_project_configs(self, layout):
         proj_col = layout.column(align=True)

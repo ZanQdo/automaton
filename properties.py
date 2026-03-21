@@ -89,6 +89,26 @@ def get_available_scripts(self, context):
 #    Property Groups
 # ------------------------------------------------------------------------
 
+SCOPE_HELP_STRING = (
+    "Directory Wildcard Syntax:\n"
+    "  * = Matches any folders/characters (e.g., '*/characters/*')\n"
+    "  ? = Matches any single character (e.g., 'shot_0?/')\n"
+    "  // = Starts match strictly from Project Root (e.g., '//assets/')\n"
+    "Auto-Wildcards:\n"
+    "  'chars' becomes '*chars*'\n"
+    "  '//assets' becomes '//assets/*'\n"
+    "Separate multiple paths with commas."
+)
+
+FILE_HELP_STRING = (
+    "File Wildcard Syntax:\n"
+    "  * = Matches any characters (e.g., '*_rig.blend')\n"
+    "  ? = Matches any single character (e.g., 'shot_0?.blend')\n"
+    "Auto-Wildcards:\n"
+    "  'rig' becomes '*rig*'\n"
+    "Separate multiple filenames with commas."
+)
+
 class AutomatonRule(bpy.types.PropertyGroup):
     script_file: bpy.props.EnumProperty(
         name="Script",
@@ -131,25 +151,25 @@ class AutomatonRule(bpy.types.PropertyGroup):
     )
     dir_scope_include: bpy.props.StringProperty(
         name="Directory Scope (Include)",
-        description="Only run if the blend file exists inside these directories (e.g., //assets, chars). Supports wildcards (*). Separate multiple with commas. Leave empty for all.",
+        description=f"Only run if the blend file exists inside these directories.\n\n{SCOPE_HELP_STRING}",
         default="",
         update=trigger_save
     )
     dir_scope_exclude: bpy.props.StringProperty(
         name="Directory Scope (Exclude)",
-        description="Skip running if the blend file exists inside these directories (e.g., temp, backup). Supports wildcards.",
+        description=f"Skip running if the blend file exists inside these directories.\n\n{SCOPE_HELP_STRING}",
         default="",
         update=trigger_save
     )
     file_filter: bpy.props.StringProperty(
         name="Include Filters",
-        description="Only run if the blend file name contains these words (e.g., rig, char_). Supports wildcards (*_rig.blend). Separate multiple with commas.",
+        description=f"Only run if the blend file name matches these conditions.\n\n{FILE_HELP_STRING}",
         default="",
         update=trigger_save
     )
     file_exclude: bpy.props.StringProperty(
         name="Exclude Filters",
-        description="Skip running if the blend file name contains these words (e.g., temp, backup). Supports wildcards.",
+        description=f"Skip running if the blend file name matches these conditions.\n\n{FILE_HELP_STRING}",
         default="",
         update=trigger_save
     )
