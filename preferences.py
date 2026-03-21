@@ -109,12 +109,32 @@ def draw_rule_details(layout, rule, folder_idx):
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     
     col.separator()
-    draw_row("dir_scope_include", "Scope Include", 'FOLDER_REDIRECT', is_relative_path=True, show_clear=True)
-    draw_row("dir_scope_exclude", "Scope Exclude", 'X', is_relative_path=True, show_clear=True)
+    draw_row("dir_scope_include", "Scope (Include)", 'FOLDER_REDIRECT', is_relative_path=True, show_clear=True)
+    draw_row("dir_scope_exclude", "Scope (Exclude)", 'X', is_relative_path=True, show_clear=True)
     
     col.separator()
     draw_row("file_filter", "File Include", 'FILE_BLEND', show_clear=True)
     draw_row("file_exclude", "File Exclude", 'X', show_clear=True)
+
+    if rule.script_file and rule.script_file != 'NONE':
+        addon = bpy.context.preferences.addons.get(__package__)
+        if addon:
+            folder = addon.preferences.folders[folder_idx]
+            scripts_dir = core.get_scripts_dir(folder)
+            if scripts_dir:
+                col.separator()
+                
+                is_global = not bool(rule.dir_scope_include.strip())
+                if is_global:
+                    col.label(text="Global Rule: Dry run will only scan Project Root.", icon='INFO')
+                
+                run_row = col.row()
+                run_row.scale_y = 1.2
+                
+                btn_text = "Dry Run (Project Root Only)" if is_global else "Dry Run Target List"
+                op = run_row.operator("automaton.dry_run_rule", text=btn_text, icon='CONSOLE')
+                op.folder_index = folder_idx
+                op.rule_index = folder.active_rule_index
 
 
 # ------------------------------------------------------------------------

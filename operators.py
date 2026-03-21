@@ -358,6 +358,59 @@ class AUTOMATON_OT_filter_icon(bpy.types.Operator):
     def execute(self, context):
         return {'FINISHED'}
 
+class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
+    bl_idname = "automaton.dry_run_rule"
+    bl_label = "Dry Run Target List"
+    bl_description = "Check system console for a list of all files targeted by this rule"
+    
+    folder_index: bpy.props.IntProperty()
+    rule_index: bpy.props.IntProperty()
+
+    def execute(self, context):
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return {'CANCELLED'}
+        prefs = addon.preferences
+        
+        folder = prefs.folders[self.folder_index]
+        rule = folder.rules[self.rule_index]
+        
+        if not folder.project_root:
+            self.report({'WARNING'}, "Project root is not set.")
+            return {'CANCELLED'}
+            
+        abs_root = bpy.path.abspath(folder.project_root)
+        if not os.path.isdir(abs_root):
+            self.report({'WARNING'}, "Invalid project root directory.")
+            return {'CANCELLED'}
+            
+        matched_files = []
+        
+        for dirpath, dirnames, filenames in os.walk(abs_root):
+            # Ignore hidden directories to speed up traversal
+            dirnames[:] = [d for d in dirnames if not d.startswith('.')]
+            
+            for filename in filenames:
+                if filename.endswith(".blend"):
+                    filepath = os.path.join(dirpath, filename)
+                    if core.check_rule_conditions(
+                        folder, filepath, 
+                        rule.file_filter, rule.file_exclude, 
+                        rule.dir_scope_include, rule.dir_scope_exclude
+                    ):
+                        matched_files.append(filepath)
+                        
+        if not matched_files:
+            self.report({'INFO'}, "Dry run: No files matched these conditions.")
+        else:
+            print(f"\n--- Automaton Dry Run: [{rule.handler_type}] {rule.script_file} ---")
+            print(f"Project Root: {abs_root}")
+            for f in matched_files:
+                print(f"  Match: {f}")
+            print(f"--- Total Files Targeted: {len(matched_files)} ---\n")
+            self.report({'INFO'}, f"Dry run: Found {len(matched_files)} files. Check System Console for list.")
+            
+        return {'FINISHED'}
+
 classes = (
     AUTOMATON_OT_run_script,
     AUTOMATON_OT_add_folder,
@@ -372,4 +425,5 @@ classes = (
     AUTOMATON_OT_pick_rule_path,
     AUTOMATON_OT_cooldown_icon,
     AUTOMATON_OT_filter_icon,
+    AUTOMATON_OT_dry_run_rule,
 )
