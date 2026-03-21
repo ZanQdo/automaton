@@ -188,7 +188,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
     def draw_project_configs(self, layout):
         proj_col = layout.column(align=True)
         proj_col.label(text="Project Configurations:")
-        proj_col.label(text="Set up separate flat-list rules for multiple project roots.", icon='INFO')
         
         row = layout.row()
         row.operator("automaton.add_folder", text="Add New Project", icon='NEWFOLDER')
