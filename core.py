@@ -45,16 +45,24 @@ def check_rule_conditions(folder, filepath, file_filter, file_exclude, scope_inc
     """Evaluates if a given blend file matches the flat rule scoping criteria anchored to a specific Project Root."""
     filename = os.path.basename(filepath) if filepath else ""
     
+    def format_file_pattern(p):
+        p = p.strip()
+        if not p: return ""
+        # Auto-wildcard for non-technical users (now including bracket detection)
+        if not any(char in p for char in ['*', '?', '[']):
+            return f"*{p}*"
+        return p
+
     # 1. Filename Filters (Quick short-circuits)
     if file_exclude and filename:
-        patterns = [p.strip() for p in file_exclude.split(',')]
+        patterns = [format_file_pattern(p) for p in file_exclude.split(',')]
         if any(fnmatch.fnmatch(filename, p) for p in patterns if p):
             return False
             
     if file_filter:
         if not filename: 
             return False
-        patterns = [p.strip() for p in file_filter.split(',')]
+        patterns = [format_file_pattern(p) for p in file_filter.split(',')]
         if not any(fnmatch.fnmatch(filename, p) for p in patterns if p):
             return False
             
@@ -71,7 +79,10 @@ def check_rule_conditions(folder, filepath, file_filter, file_exclude, scope_inc
             project_root_norm += '/'
 
     def match_scope_pattern(p):
+        p = p.strip()
         if not p: return False
+        
+        has_wildcard = any(char in p for char in ['*', '?', '['])
         p_norm = os.path.normcase(p).replace('\\', '/')
         
         # Translate // relative pseudo-root into strict project root match
@@ -80,6 +91,17 @@ def check_rule_conditions(folder, filepath, file_filter, file_exclude, scope_inc
                 p_norm = project_root_norm + p_norm[2:]
             else:
                 p_norm = '*' + p_norm[1:]
+                
+            # Auto-wildcard logic for paths starting with // (e.g., //assets becomes //assets/*)
+            if not has_wildcard:
+                if not p_norm.endswith('/'):
+                    p_norm += '/*'
+                else:
+                    p_norm += '*'
+        else:
+            # Auto-wildcard for standard word matches (e.g. chars becomes *chars*)
+            if not has_wildcard:
+                p_norm = f"*{p_norm}*"
                 
         return fnmatch.fnmatch(filepath_norm, p_norm) or fnmatch.fnmatch(filepath_norm, '*' + p_norm)
 

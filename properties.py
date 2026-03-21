@@ -131,25 +131,25 @@ class AutomatonRule(bpy.types.PropertyGroup):
     )
     dir_scope_include: bpy.props.StringProperty(
         name="Directory Scope (Include)",
-        description="Only run if the blend file exists inside these directory patterns (e.g., //assets/*). Separate multiple with commas. Leave empty to run globally.",
+        description="Only run if the blend file exists inside these directories (e.g., //assets, chars). Supports wildcards (*). Separate multiple with commas. Leave empty for all.",
         default="",
         update=trigger_save
     )
     dir_scope_exclude: bpy.props.StringProperty(
         name="Directory Scope (Exclude)",
-        description="Skip running if the blend file exists inside these directory patterns. Separate multiple with commas.",
+        description="Skip running if the blend file exists inside these directories (e.g., temp, backup). Supports wildcards.",
         default="",
         update=trigger_save
     )
     file_filter: bpy.props.StringProperty(
         name="Include Filters",
-        description="Only run if the blend file name matches these patterns (e.g., *rig.blend, char_*). Separate multiple with commas. Leave empty to run in all matching scopes.",
+        description="Only run if the blend file name contains these words (e.g., rig, char_). Supports wildcards (*_rig.blend). Separate multiple with commas.",
         default="",
         update=trigger_save
     )
     file_exclude: bpy.props.StringProperty(
         name="Exclude Filters",
-        description="Skip running if the blend file name matches these patterns (e.g., *temp.blend, backup_*). Separate multiple with commas.",
+        description="Skip running if the blend file name contains these words (e.g., temp, backup). Supports wildcards.",
         default="",
         update=trigger_save
     )
