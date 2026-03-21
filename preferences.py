@@ -347,7 +347,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         col.separator()
         
         # Project Root Triggers
-        col.label(text="Project Triggers (Inherited by subpaths):", icon='TIME')
+        col.label(text="Project Triggers:", icon='TIME')
         
         list_row = col.row()
         list_row.template_list("AUTOMATON_UL_rules", "", folder, "rules", folder, "active_rule_index", rows=4)
