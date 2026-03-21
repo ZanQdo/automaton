@@ -174,12 +174,20 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         box.label(text="General Settings", icon='PREFERENCES')
         
         col = box.column()
-        col.use_property_split = True
-        col.use_property_decorate = False
         
-        col.prop(self, "panel_tab_name")
-        col.prop(self, "show_in_view3d")
-        col.prop(self, "show_in_vse")
+        def draw_setting_row(prop_name, label_text, icon_name):
+            split = col.split(factor=0.35)
+            left = split.row()
+            left.alignment = 'RIGHT'
+            left.label(text=label_text)
+            
+            right = split.row(align=True)
+            right.label(icon=icon_name)
+            right.prop(self, prop_name, text="")
+
+        draw_setting_row("panel_tab_name", "Tab Name", 'PROPERTIES')
+        draw_setting_row("show_in_view3d", "Show in 3D Viewport", 'VIEW3D')
+        draw_setting_row("show_in_vse", "Show in Sequence Editor", 'SEQUENCE')
 
     def draw_project_configs(self, layout):
         proj_col = layout.column(align=True)
