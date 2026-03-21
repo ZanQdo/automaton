@@ -46,7 +46,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         info_row = row.row(align=True)
         info_row.enabled = item.enabled
         
-        script_name = item.script_file if item.script_file and item.script_file != 'NONE' else "No Script Selected"
+        script_name = os.path.splitext(item.script_file)[0] if item.script_file and item.script_file != 'NONE' else "No Script Selected"
         info_row.label(text=script_name, icon='TEXT')
         
         try:
@@ -231,10 +231,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             
         col.separator()
         
-        col.label(text="Automaton Triggers & Scopes", icon='PREFERENCES')
-        trigger_box = col.box()
-        
-        t_col = trigger_box.column()
+        t_col = col.column()
         t_col.label(text="Trigger List:", icon='TIME')
         
         list_row = t_col.row()
