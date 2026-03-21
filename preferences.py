@@ -125,12 +125,6 @@ def draw_rule_details(layout, rule, folder_idx):
             if scripts_dir:
                 col.separator()
                 
-                is_global = not bool(rule.dir_scope_include.strip())
-                if is_global:
-                    col.label(text="Global Rule: Will scan all .blend files in Project Root.", icon='INFO')
-                else:
-                    col.label(text="Targeting Rule: Checks if scopes match specific sub-folders.", icon='INFO')
-                
                 run_row = col.row()
                 run_row.scale_y = 1.2
                 
