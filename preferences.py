@@ -258,7 +258,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         t_col.label(text="Rules List:", icon='TIME')
         
         list_row = t_col.row()
-        list_row.template_list("AUTOMATON_UL_rules", "", folder, "rules", folder, "active_rule_index", rows=5)
+        list_row.template_list("AUTOMATON_UL_rules", "", folder, "rules", folder, "active_rule_index", rows=8)
         
         ctrl_col = list_row.column(align=True)
         add_rule_op = ctrl_col.operator("automaton.add_rule", text="", icon='ADD')
