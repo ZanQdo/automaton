@@ -18,44 +18,19 @@ def trigger_save(self, context):
     
     if hasattr(self, "rules") and hasattr(self, "project_root"):  
         core.save_config(context, self)
-    elif hasattr(self, "rules") and hasattr(self, "rel_path"): 
-        for folder in prefs.folders:
-            for sp in folder.subpaths:
-                if sp.as_pointer() == self.as_pointer():
-                    core.save_config(context, folder)
-                    return
-    elif hasattr(self, "script_file") or hasattr(self, "is_inherited"):  
-        for rule in prefs.general_rules:
-            if rule.as_pointer() == self.as_pointer():
-                core.save_general_config(context, prefs)
-                return
+    elif hasattr(self, "script_file"):  
         for folder in prefs.folders:
             for rule in folder.rules:
                 if rule.as_pointer() == self.as_pointer():
                     core.save_config(context, folder)
                     return
-            for sp in folder.subpaths:
-                for rule in sp.rules:
-                    if rule.as_pointer() == self.as_pointer():
-                        core.save_config(context, folder)
-                        return
-                for rule in sp.inherited_rules:
-                    if rule.as_pointer() == self.as_pointer():
-                        core.save_config(context, folder)
-                        return
 
 def trigger_load(self, context):
-    """Callback to load rules immediately when a path is changed"""
+    """Callback to load rules immediately when scripts path is changed"""
     if core._is_loading_config:
         return
     if hasattr(self, "rules"):
         core.load_config(context, self)
-
-def trigger_load_general(self, context):
-    """Callback to load rules for the global configuration"""
-    if core._is_loading_config:
-        return
-    core.load_general_config(context, self)
 
 def auto_detect_scripts_path(self, context):
     """Callback when project_root changes. Sets scripts path based on Kitsu match."""
@@ -63,16 +38,18 @@ def auto_detect_scripts_path(self, context):
         return
         
     if self.project_root:
-        kitsu_root = core.get_kitsu_project_root(context)
         is_kitsu = False
         
-        if kitsu_root:
-            try:
-                abs_current = os.path.normcase(os.path.abspath(bpy.path.abspath(self.project_root)))
-                abs_kitsu = os.path.normcase(os.path.abspath(bpy.path.abspath(kitsu_root)))
-                is_kitsu = (abs_current == abs_kitsu)
-            except Exception:
-                pass
+        # Safely check if core has the kitsu helper, otherwise fallback gracefully
+        if hasattr(core, "get_kitsu_project_root"):
+            kitsu_root = core.get_kitsu_project_root(context)
+            if kitsu_root:
+                try:
+                    abs_current = os.path.normcase(os.path.abspath(bpy.path.abspath(self.project_root)))
+                    abs_kitsu = os.path.normcase(os.path.abspath(bpy.path.abspath(kitsu_root)))
+                    is_kitsu = (abs_current == abs_kitsu)
+                except Exception:
+                    pass
                 
         if is_kitsu:
             self.scripts_rel_path = "svn/tools/automaton"
@@ -89,39 +66,24 @@ def get_available_scripts(self, context):
         if not addon:
             return items
         prefs = addon.preferences
-        scripts_dir = None
         
-        for rule in prefs.general_rules:
-            if rule.as_pointer() == self.as_pointer():
-                if prefs.general_scripts_path:
-                    scripts_dir = bpy.path.abspath(prefs.general_scripts_path)
-                break
-                
-        if not scripts_dir:
-            for folder in prefs.folders:
-                for rule in folder.rules:
-                    if rule.as_pointer() == self.as_pointer():
-                        scripts_dir = core.get_scripts_dir(folder)
-                        break
-                if not scripts_dir:
-                    for sp in folder.subpaths:
-                        for rule in sp.rules:
-                            if rule.as_pointer() == self.as_pointer():
-                                scripts_dir = core.get_scripts_dir(folder)
-                                break
-                        if scripts_dir: break
-                if scripts_dir:
+        scripts_dir = None
+        for folder in prefs.folders:
+            for rule in folder.rules:
+                if rule.as_pointer() == self.as_pointer():
+                    scripts_dir = core.get_scripts_dir(folder)
                     break
+            if scripts_dir:
+                break
                 
         if scripts_dir and os.path.isdir(scripts_dir):
             py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
             for f in sorted(py_files):
                 items.append((f, os.path.splitext(f)[0], ""))
-                
-        return items
     except Exception:
-        return items
-
+        pass
+        
+    return items
 
 # ------------------------------------------------------------------------
 #    Property Groups
@@ -167,15 +129,27 @@ class AutomatonRule(bpy.types.PropertyGroup):
         ],
         update=trigger_save
     )
+    dir_scope_include: bpy.props.StringProperty(
+        name="Directory Scope (Include)",
+        description="Only run if the blend file exists inside these directory patterns (e.g., //assets/*). Separate multiple with commas. Leave empty to run globally.",
+        default="",
+        update=trigger_save
+    )
+    dir_scope_exclude: bpy.props.StringProperty(
+        name="Directory Scope (Exclude)",
+        description="Skip running if the blend file exists inside these directory patterns. Separate multiple with commas.",
+        default="",
+        update=trigger_save
+    )
     file_filter: bpy.props.StringProperty(
         name="Include Filters",
-        description="Only run if the blend file name matches these patterns (e.g., *rig.blend, char_*). Separate multiple with commas. Leave empty to run in all files.",
+        description="Only run if the blend file name matches these patterns (e.g., *rig.blend, char_*). Separate multiple with commas. Leave empty to run in all matching scopes.",
         default="",
         update=trigger_save
     )
     file_exclude: bpy.props.StringProperty(
         name="Exclude Filters",
-        description="Skip running if the blend file name matches these patterns (e.g., *temp.blend, backup_*). Separate multiple with commas. Leave empty to never skip.",
+        description="Skip running if the blend file name matches these patterns (e.g., *temp.blend, backup_*). Separate multiple with commas.",
         default="",
         update=trigger_save
     )
@@ -186,59 +160,14 @@ class AutomatonRule(bpy.types.PropertyGroup):
         min=0.0,
         update=trigger_save
     )
-    run_in_projects: bpy.props.BoolProperty(
-        name="Run in Projects",
-        description="If enabled, this trigger will execute even when the current file belongs to a configured project",
-        default=False,
-        update=trigger_save
-    )
-    run_globally: bpy.props.BoolProperty(
-        name="Run Globally",
-        description="If enabled, this project trigger will execute on ALL files, even outside this project",
-        default=False,
-        update=trigger_save
-    )
     enabled: bpy.props.BoolProperty(
         name="Enabled",
         default=True,
         update=trigger_save
     )
 
-class AutomatonInheritedRule(bpy.types.PropertyGroup):
-    script_file: bpy.props.StringProperty()
-    handler_type: bpy.props.StringProperty()
-    file_filter: bpy.props.StringProperty()
-    file_exclude: bpy.props.StringProperty()
-    cooldown_hours: bpy.props.FloatProperty()
-    run_in_projects: bpy.props.BoolProperty(default=False)
-    run_globally: bpy.props.BoolProperty(default=False)
-    enabled: bpy.props.BoolProperty(name="Enabled", default=True, update=trigger_save)
-    is_inherited: bpy.props.BoolProperty(default=True)
-
-class AutomatonDisabledRule(bpy.types.PropertyGroup):
-    rule_id: bpy.props.StringProperty()
-
 class AutomatonLocalOverride(bpy.types.PropertyGroup):
     trigger_id: bpy.props.StringProperty()
-
-class AutomatonSubpath(bpy.types.PropertyGroup):
-    rel_path: bpy.props.StringProperty(
-        name="Relative Subpath",
-        description="Relative path from project root to apply specific triggers (e.g. assets/characters)",
-        default="",
-        update=trigger_save
-    )
-    rules: bpy.props.CollectionProperty(type=AutomatonRule)
-    active_rule_index: bpy.props.IntProperty()
-    
-    inherited_rules: bpy.props.CollectionProperty(type=AutomatonInheritedRule)
-    active_inherited_index: bpy.props.IntProperty()
-    
-    disabled_project_rules: bpy.props.CollectionProperty(type=AutomatonDisabledRule)
-    expanded: bpy.props.BoolProperty(
-        name="Expanded",
-        default=True
-    )
 
 class AutomatonFolder(bpy.types.PropertyGroup):
     name: bpy.props.StringProperty(
@@ -249,7 +178,7 @@ class AutomatonFolder(bpy.types.PropertyGroup):
     )
     project_root: bpy.props.StringProperty(
         name="Project Root Directory",
-        description="Choose the main root directory of your project",
+        description="Choose the main absolute root directory of your project",
         default="",
         update=auto_detect_scripts_path
     )
@@ -262,9 +191,6 @@ class AutomatonFolder(bpy.types.PropertyGroup):
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
     active_rule_index: bpy.props.IntProperty()
     
-    subpaths: bpy.props.CollectionProperty(type=AutomatonSubpath)
-    active_subpath_index: bpy.props.IntProperty()
-    
     expanded: bpy.props.BoolProperty(
         name="Expanded",
         default=True
@@ -272,9 +198,6 @@ class AutomatonFolder(bpy.types.PropertyGroup):
 
 classes = (
     AutomatonRule,
-    AutomatonInheritedRule,
-    AutomatonDisabledRule,
     AutomatonLocalOverride,
-    AutomatonSubpath,
     AutomatonFolder,
 )

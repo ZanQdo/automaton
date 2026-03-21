@@ -55,17 +55,17 @@ def sync_ui_with_configs():
         if panels.AUTOMATON_PT_view3d_panel.bl_category != addon_prefs.panel_tab_name:
             preferences.update_panel_category(addon_prefs, bpy.context)
         
+        # Bootstrap Kitsu root if there are no projects configured yet
         if len(addon_prefs.folders) == 0:
             kitsu_root = core.get_kitsu_project_root(bpy.context)
             if kitsu_root:
                 folder = addon_prefs.folders.add()
+                folder.name = "Kitsu Project"
                 folder.project_root = kitsu_root
-                
+        
         for folder in addon_prefs.folders:
-            core.load_config(bpy.context, folder)
-            
-        if addon_prefs.general_scripts_path:
-            core.load_general_config(bpy.context, addon_prefs)
+            if folder.project_root:
+                core.load_config(bpy.context, folder)
             
     return None
 
@@ -83,7 +83,6 @@ def register():
     # Add to Blender's footer (Status Bar)
     bpy.types.STATUSBAR_HT_header.append(draw_statusbar)
     
-    # Needs to access properties instead of ui now
     bpy.types.Scene.automaton_disabled_triggers = bpy.props.CollectionProperty(type=properties.AutomatonLocalOverride)
     
     handlers.register_handlers()
