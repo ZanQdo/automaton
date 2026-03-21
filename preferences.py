@@ -86,7 +86,7 @@ def draw_rule_details(layout, rule, folder_idx):
     
     def draw_row(prop_name, label_text, icon_name, is_relative_path=False, show_clear=False):
         split = col.split(factor=0.35)
-        left = split.row(align=True)
+        left = split.row()
         left.alignment = 'RIGHT'
         left.label(text=label_text)
             
