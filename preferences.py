@@ -127,12 +127,14 @@ def draw_rule_details(layout, rule, folder_idx):
                 
                 is_global = not bool(rule.dir_scope_include.strip())
                 if is_global:
-                    col.label(text="Global Rule: Dry run will only scan Project Root.", icon='INFO')
+                    col.label(text="Global Rule: Will scan all .blend files in Project Root.", icon='INFO')
+                else:
+                    col.label(text="Targeting Rule: Checks if scopes match specific sub-folders.", icon='INFO')
                 
                 run_row = col.row()
                 run_row.scale_y = 1.2
                 
-                btn_text = "Dry Run (Project Root Only)" if is_global else "Dry Run Target List"
+                btn_text = "Scan Project for Matches"
                 op = run_row.operator("automaton.dry_run_rule", text=btn_text, icon='CONSOLE')
                 op.folder_index = folder_idx
                 op.rule_index = folder.active_rule_index
