@@ -48,7 +48,7 @@ def check_rule_conditions(folder, filepath, file_filter, file_exclude, scope_inc
     def format_file_pattern(p):
         p = p.strip()
         if not p: return ""
-        # Auto-wildcard for non-technical users (now including bracket detection)
+        # Auto-wildcard for non-technical users
         if not any(char in p for char in ['*', '?', '[']):
             return f"*{p}*"
         return p
