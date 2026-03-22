@@ -242,21 +242,31 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs
     current_time = time.time()
 
     for rule in rules_list:
-        if not rule.get('enabled', True) or rule.get('handler_type') != handler_name:
+        # Handle both dicts (legacy/fallback) and PropertyGroups
+        is_dict = isinstance(rule, dict)
+        r_enabled = rule.get('enabled', True) if is_dict else getattr(rule, 'enabled', True)
+        r_handler = rule.get('handler_type') if is_dict else getattr(rule, 'handler_type', None)
+        
+        if not r_enabled or r_handler != handler_name:
             continue
             
-        script_name = rule.get('script_file')
-        if not script_name or script_name == 'NONE':
+        r_script = rule.get('script_file') if is_dict else getattr(rule, 'script_file', None)
+        if not r_script or r_script == 'NONE':
             continue
             
+        r_filter = rule.get('file_filter', "") if is_dict else getattr(rule, 'file_filter', "")
+        r_exclude = rule.get('file_exclude', "") if is_dict else getattr(rule, 'file_exclude', "")
+        r_scope_in = rule.get('dir_scope_include', "") if is_dict else getattr(rule, 'dir_scope_include', "")
+        r_scope_ex = rule.get('dir_scope_exclude', "") if is_dict else getattr(rule, 'dir_scope_exclude', "")
+        
         # Check Scopes and Filters using the Project Root anchoring
         if not check_rule_conditions(
             folder,
             current_file, 
-            rule.get('file_filter', ""), 
-            rule.get('file_exclude', ""), 
-            rule.get('dir_scope_include', ""), 
-            rule.get('dir_scope_exclude', "")
+            r_filter, 
+            r_exclude, 
+            r_scope_in, 
+            r_scope_ex
         ):
             continue
         
@@ -266,31 +276,31 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs
             continue
 
         # Check Cooldown logic
-        cooldown_hours = rule.get('cooldown_hours', 0.0)
-        if cooldown_hours > 0.0:
+        r_cooldown = rule.get('cooldown_hours', 0.0) if is_dict else getattr(rule, 'cooldown_hours', 0.0)
+        if r_cooldown > 0.0:
             if history is None: history = load_history()
             last_run = history.get(local_rule_id, 0.0)
-            if (current_time - last_run) < (cooldown_hours * 3600.0):
+            if (current_time - last_run) < (r_cooldown * 3600.0):
                 continue
 
-        filepath = os.path.join(scripts_dir, script_name)
+        filepath = os.path.join(scripts_dir, r_script)
         if os.path.exists(filepath):
             try:
                 with open(filepath, 'r', encoding='utf-8') as f:
                     script_globals = globals().copy()
                     script_globals["AUTOMATON_TRIGGER"] = handler_name
-                    script_globals["AUTOMATON_SCOPE"] = rule.get('dir_scope_include', "")
+                    script_globals["AUTOMATON_SCOPE"] = r_scope_in
                     script_globals["AUTOMATON_ARGS"] = args
                     script_globals["AUTOMATON_KWARGS"] = kwargs
                     exec(compile(f.read(), filepath, 'exec'), script_globals)
                     
-                if cooldown_hours > 0.0:
+                if r_cooldown > 0.0:
                     if history is None: history = load_history()
                     history[local_rule_id] = current_time
                     history_modified = True
 
             except Exception as e:
-                print(f"Automaton Error [{handler_name}]: Failed to run {script_name}")
+                print(f"Automaton Error [{handler_name}]: Failed to run {r_script}")
                 traceback.print_exc()
 
     if history_modified and history is not None:
@@ -308,13 +318,7 @@ def run_automated_scripts(handler_name, addon_id="automaton", *args, **kwargs):
         if not scripts_dir or not os.path.isdir(scripts_dir):
             continue
             
-        config_path = os.path.join(scripts_dir, 'automaton_config.json')
-        if os.path.exists(config_path):
-            try:
-                with open(config_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                rules_to_run = data if isinstance(data, list) else data.get("rules", [])
-                
-                if rules_to_run:
-                    execute_rules(folder, scripts_dir, handler_name, rules_to_run, *args, **kwargs)
-            except: pass
+        # Direct iteration over Memory Properties instead of disk JSON per frame
+        rules_to_run = folder.rules
+        if rules_to_run:
+            execute_rules(folder, scripts_dir, handler_name, rules_to_run, *args, **kwargs)

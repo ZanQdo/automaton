@@ -264,6 +264,9 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         add_rule_op = ctrl_col.operator("automaton.add_rule", text="", icon='ADD')
         add_rule_op.folder_index = folder_idx
         
+        dup_rule_op = ctrl_col.operator("automaton.duplicate_rule", text="", icon='COPYDOWN')
+        dup_rule_op.folder_index = folder_idx
+        
         rm_rule_op = ctrl_col.operator("automaton.remove_rule", text="", icon='REMOVE')
         rm_rule_op.folder_index = folder_idx
         

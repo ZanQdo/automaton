@@ -147,6 +147,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
             ('undo_pre', "Before Undo", "Run before loading an undo step"),
             ('undo_post', "After Undo", "Run after loading an undo step"),
         ],
+        default='load_post',
         update=trigger_save
     )
     dir_scope_include: bpy.props.StringProperty(

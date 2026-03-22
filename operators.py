@@ -90,6 +90,39 @@ class AUTOMATON_OT_add_rule(bpy.types.Operator):
         core.save_config(context, folder)
         return {'FINISHED'}
 
+class AUTOMATON_OT_duplicate_rule(bpy.types.Operator):
+    bl_idname = "automaton.duplicate_rule"
+    bl_label = "Duplicate Rule"
+    bl_description = "Duplicate the currently selected rule"
+    folder_index: bpy.props.IntProperty()
+    
+    def execute(self, context):
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return {'CANCELLED'}
+        prefs = addon.preferences
+        
+        folder = prefs.folders[self.folder_index]
+        idx = folder.active_rule_index
+        
+        if 0 <= idx < len(folder.rules):
+            source_rule = folder.rules[idx]
+            new_rule = folder.rules.add()
+            
+            # Copy properties
+            new_rule.script_file = source_rule.script_file
+            new_rule.handler_type = source_rule.handler_type
+            new_rule.dir_scope_include = source_rule.dir_scope_include
+            new_rule.dir_scope_exclude = source_rule.dir_scope_exclude
+            new_rule.file_filter = source_rule.file_filter
+            new_rule.file_exclude = source_rule.file_exclude
+            new_rule.cooldown_hours = source_rule.cooldown_hours
+            new_rule.enabled = source_rule.enabled
+            
+            folder.active_rule_index = len(folder.rules) - 1
+            core.save_config(context, folder)
+            
+        return {'FINISHED'}
+
 class AUTOMATON_OT_remove_rule(bpy.types.Operator):
     bl_idname = "automaton.remove_rule"
     bl_label = "Remove Rule"
@@ -430,6 +463,7 @@ classes = (
     AUTOMATON_OT_add_folder,
     AUTOMATON_OT_remove_folder,
     AUTOMATON_OT_add_rule,
+    AUTOMATON_OT_duplicate_rule,
     AUTOMATON_OT_remove_rule,
     AUTOMATON_OT_move_rule,
     AUTOMATON_OT_clear_string,
