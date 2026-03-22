@@ -17,14 +17,20 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
             self.report({'ERROR'}, f"File not found: {self.filepath}")
             return {'CANCELLED'}
         try:
-            with open(self.filepath, 'r', encoding='utf-8') as file:
-                script_globals = globals().copy()
-                script_globals["AUTOMATON_TRIGGER"] = "manual_run"
-                script_globals["AUTOMATON_SCOPE"] = ""
-                script_globals["AUTOMATON_ARGS"] = ()
-                script_globals["AUTOMATON_KWARGS"] = {}
-                exec(compile(file.read(), self.filepath, 'exec'), script_globals)
-            self.report({'INFO'}, f"Successfully ran: {os.path.basename(self.filepath)}")
+            code_obj = core.get_compiled_script(self.filepath)
+            if code_obj:
+                script_globals = {
+                    "__builtins__": __builtins__,
+                    "bpy": bpy,
+                    "AUTOMATON_TRIGGER": "manual_run",
+                    "AUTOMATON_SCOPE": "",
+                    "AUTOMATON_ARGS": (),
+                    "AUTOMATON_KWARGS": {}
+                }
+                exec(code_obj, script_globals)
+                self.report({'INFO'}, f"Successfully ran: {os.path.basename(self.filepath)}")
+            else:
+                self.report({'ERROR'}, f"Failed to compile script: {os.path.basename(self.filepath)}")
         except Exception as e:
             self.report({'ERROR'}, f"Failed to run script: {e}")
             print(f"Error running {self.filepath}: {e}")

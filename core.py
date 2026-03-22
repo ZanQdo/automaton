@@ -230,7 +230,8 @@ def load_history():
             with open(path, 'r', encoding='utf-8') as f:
                 _history_cache = json.load(f)
                 return _history_cache
-        except: pass
+        except (json.JSONDecodeError, OSError): 
+            pass
         
     _history_cache = {}
     return _history_cache
@@ -339,11 +340,14 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs
         
         if code_obj:
             try:
-                script_globals = globals().copy()
-                script_globals["AUTOMATON_TRIGGER"] = handler_name
-                script_globals["AUTOMATON_SCOPE"] = r_scope_in
-                script_globals["AUTOMATON_ARGS"] = args
-                script_globals["AUTOMATON_KWARGS"] = kwargs
+                script_globals = {
+                    "__builtins__": __builtins__,
+                    "bpy": bpy,
+                    "AUTOMATON_TRIGGER": handler_name,
+                    "AUTOMATON_SCOPE": r_scope_in,
+                    "AUTOMATON_ARGS": args,
+                    "AUTOMATON_KWARGS": kwargs
+                }
                 exec(code_obj, script_globals)
                 
                 if r_cooldown > 0.0:

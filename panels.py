@@ -69,8 +69,7 @@ class AUTOMATON_PT_panel_base:
                     # Optional Icons (Cooldown)
                     if getattr(r, 'cooldown_hours', 0.0) > 0.0:
                         cd = getattr(r, 'cooldown_hours', 0.0)
-                        hr_str = "h" if cd == 1.0 else "h"
-                        info_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g}{hr_str}"
+                        info_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g}h"
                         
                     info_row.label(text=rule_trigger_name)
                     
