@@ -86,12 +86,16 @@ def register():
     bpy.types.Scene.automaton_disabled_rules = bpy.props.CollectionProperty(type=properties.AutomatonLocalOverride)
     
     handlers.register_handlers()
+    core.register_core_timers()
+    
     # Execute sync once shortly after addon loads
     bpy.app.timers.register(sync_ui_with_configs, first_interval=0.1)
 
 def unregister():
     if bpy.app.timers.is_registered(sync_ui_with_configs):
         bpy.app.timers.unregister(sync_ui_with_configs)
+        
+    core.unregister_core_timers()
     
     del bpy.types.Scene.automaton_disabled_rules
     

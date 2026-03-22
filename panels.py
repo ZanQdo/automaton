@@ -12,7 +12,8 @@ class AUTOMATON_PT_panel_base:
     bl_category = 'Automaton'
 
     def draw_scripts_box(self, layout, context, scripts_dir, active_rules, title):
-        py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+        # Uses a throttled cached directory read instead of blocking disk I/O
+        py_files = core.get_cached_py_files(scripts_dir)
         if not py_files:
             return False
             
@@ -90,16 +91,29 @@ class AUTOMATON_PT_panel_base:
             return
 
         current_file = bpy.data.filepath
+        
+        # Pre-calculate to avoid redundant math inside the loop
+        filename = os.path.basename(current_file) if current_file else ""
+        filepath_norm = os.path.normcase(os.path.abspath(current_file)).replace('\\', '/') if current_file else ""
+        
         has_valid_scripts = False
         
         for folder in prefs.folders:
             scripts_dir = core.get_scripts_dir(folder)
             if not scripts_dir or not os.path.isdir(scripts_dir):
                 continue
+            
+            project_root_norm = ""
+            if folder.project_root:
+                project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root))).replace('\\', '/')
+                if not project_root_norm.endswith('/'):
+                    project_root_norm += '/'
+                    
+            precalc_paths = (filename, filepath_norm, project_root_norm)
                 
             active_rules = []
             for rule in folder.rules:
-                if core.check_rule_conditions(folder, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude):
+                if core.check_rule_conditions(folder, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude, precalc_paths):
                     active_rules.append(rule)
                     
             if active_rules:
