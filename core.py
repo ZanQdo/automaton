@@ -229,7 +229,7 @@ def save_history(data):
 #    App Handlers logic
 # ------------------------------------------------------------------------
 
-def execute_rules(folder, scripts_dir, handler_name, rules_list):
+def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs):
     scene = bpy.context.scene
     disabled_local_ids = []
     if scene and hasattr(scene, "automaton_disabled_rules"):
@@ -280,6 +280,8 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list):
                     script_globals = globals().copy()
                     script_globals["AUTOMATON_TRIGGER"] = handler_name
                     script_globals["AUTOMATON_SCOPE"] = rule.get('dir_scope_include', "")
+                    script_globals["AUTOMATON_ARGS"] = args
+                    script_globals["AUTOMATON_KWARGS"] = kwargs
                     exec(compile(f.read(), filepath, 'exec'), script_globals)
                     
                 if cooldown_hours > 0.0:
@@ -294,7 +296,7 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list):
     if history_modified and history is not None:
         save_history(history)
 
-def run_automated_scripts(handler_name, addon_id="automaton"):
+def run_automated_scripts(handler_name, addon_id="automaton", *args, **kwargs):
     addon_prefs = bpy.context.preferences.addons.get(addon_id)
     if not addon_prefs:
         return
@@ -314,5 +316,5 @@ def run_automated_scripts(handler_name, addon_id="automaton"):
                 rules_to_run = data if isinstance(data, list) else data.get("rules", [])
                 
                 if rules_to_run:
-                    execute_rules(folder, scripts_dir, handler_name, rules_to_run)
+                    execute_rules(folder, scripts_dir, handler_name, rules_to_run, *args, **kwargs)
             except: pass

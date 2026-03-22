@@ -21,6 +21,8 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
                 script_globals = globals().copy()
                 script_globals["AUTOMATON_TRIGGER"] = "manual_run"
                 script_globals["AUTOMATON_SCOPE"] = ""
+                script_globals["AUTOMATON_ARGS"] = ()
+                script_globals["AUTOMATON_KWARGS"] = {}
                 exec(compile(file.read(), self.filepath, 'exec'), script_globals)
             self.report({'INFO'}, f"Successfully ran: {os.path.basename(self.filepath)}")
         except Exception as e:
@@ -385,19 +387,31 @@ class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
             
         matched_files = []
         
-        for dirpath, dirnames, filenames in os.walk(abs_root):
-            # Ignore hidden directories to speed up traversal
-            dirnames[:] = [d for d in dirnames if not d.startswith('.')]
-            
-            for filename in filenames:
-                if filename.endswith(".blend"):
-                    filepath = os.path.join(dirpath, filename)
-                    if core.check_rule_conditions(
-                        folder, filepath, 
-                        rule.file_filter, rule.file_exclude, 
-                        rule.dir_scope_include, rule.dir_scope_exclude
-                    ):
-                        matched_files.append(filepath)
+        # Optimize Directory Traversal using os.scandir and an iterative stack
+        dirs_to_scan = [abs_root]
+        
+        while dirs_to_scan:
+            current_dir = dirs_to_scan.pop()
+            try:
+                with os.scandir(current_dir) as it:
+                    for entry in it:
+                        # Ignore hidden directories/files to speed up traversal
+                        if entry.name.startswith('.'):
+                            continue
+                        
+                        if entry.is_dir(follow_symlinks=False):
+                            dirs_to_scan.append(entry.path)
+                        elif entry.is_file() and entry.name.endswith(".blend"):
+                            filepath = entry.path
+                            if core.check_rule_conditions(
+                                folder, filepath, 
+                                rule.file_filter, rule.file_exclude, 
+                                rule.dir_scope_include, rule.dir_scope_exclude
+                            ):
+                                matched_files.append(filepath)
+            except (PermissionError, OSError):
+                # Silently skip directories we don't have access to
+                pass
                         
         if not matched_files:
             self.report({'INFO'}, "Dry run: No files matched these conditions.")
