@@ -96,7 +96,7 @@ def get_available_scripts(self, context):
                             items.append((f, os.path.splitext(f)[0], "Run this script", 'FILE_SCRIPT', idx))
                             idx += 1
                 else:
-                    items.append((d + '/', d, f"Run all scripts in {d}", 'FILE_FOLDER', idx))
+                    items.append((d + '/', d, f"Run all scripts in the {d} directory", 'FILE_FOLDER', idx))
                     idx += 1
                     prefix = d + '/'
                     for f in sorted(py_files):
