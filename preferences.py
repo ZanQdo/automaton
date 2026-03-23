@@ -48,6 +48,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         
         # Visually differenciate Directories vs Files in the List
         is_dir = False
+        is_script = False
         tooltip_msg = ""
         
         if item.script_file and item.script_file != 'NONE':
@@ -83,12 +84,14 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
                     tooltip_msg = "Could not read directory contents."
                     
             else:
+                is_script = True
                 if '/' in item.script_file:
                     d, f = item.script_file.rsplit('/', 1)
                     script_name = f"{d} - {os.path.splitext(f)[0]}"
                 else:
                     script_name = os.path.splitext(item.script_file)[0]
                 icon_type = 'FILE_SCRIPT'
+                tooltip_msg = f"Targeted Script:\n• {item.script_file}"
         else:
             script_name = "No Target Selected"
             icon_type = 'ERROR'
@@ -96,6 +99,10 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         # Draw the icon as the tooltip operator, and the text as a standard label so the row remains selectable
         if is_dir:
             op = info_row.operator("automaton.folder_tooltip", text="", icon=icon_type, emboss=False)
+            op.message = tooltip_msg
+            info_row.label(text=script_name)
+        elif is_script:
+            op = info_row.operator("automaton.script_tooltip", text="", icon=icon_type, emboss=False)
             op.message = tooltip_msg
             info_row.label(text=script_name)
         else:

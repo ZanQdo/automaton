@@ -425,7 +425,6 @@ class AUTOMATON_OT_filter_icon(bpy.types.Operator):
         return {'FINISHED'}
 
 class AUTOMATON_OT_folder_tooltip(bpy.types.Operator):
-    # Keeping the original bl_idname to preserve compatibility with existing UI calls
     bl_idname = "automaton.folder_tooltip"
     bl_label = "Directory Targets"
     bl_description = "Directory Targets Tooltip"
@@ -436,12 +435,31 @@ class AUTOMATON_OT_folder_tooltip(bpy.types.Operator):
     @classmethod
     def description(cls, context, properties):
         if properties and properties.message:
-            # Strip the redundant line passed from the drawing logic
             msg = properties.message
             if msg.startswith("Targeted Scripts:\n"):
                 return msg.replace("Targeted Scripts:\n", "", 1)
             return msg
         return "Targeted Scripts"
+        
+    def execute(self, context):
+        return {'FINISHED'}
+
+class AUTOMATON_OT_script_tooltip(bpy.types.Operator):
+    bl_idname = "automaton.script_tooltip"
+    bl_label = "Script Target"
+    bl_description = "Script Target Tooltip"
+    bl_options = {'INTERNAL'}
+    
+    message: bpy.props.StringProperty()
+    
+    @classmethod
+    def description(cls, context, properties):
+        if properties and properties.message:
+            msg = properties.message
+            if msg.startswith("Targeted Script:\n"):
+                return msg.replace("Targeted Script:\n", "", 1)
+            return msg
+        return "Targeted Script"
         
     def execute(self, context):
         return {'FINISHED'}
@@ -527,5 +545,6 @@ classes = (
     AUTOMATON_OT_cooldown_icon,
     AUTOMATON_OT_filter_icon,
     AUTOMATON_OT_folder_tooltip,
+    AUTOMATON_OT_script_tooltip,
     AUTOMATON_OT_dry_run_rule,
 )
