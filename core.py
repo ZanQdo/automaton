@@ -44,17 +44,30 @@ def get_kitsu_project_root(context):
     return ""
 
 def get_cached_py_files(scripts_dir):
-    """Throttles os.listdir calls to prevent lag during Blender's constant UI redraws."""
+    """Throttles recursive directory walks to prevent lag during Blender's constant UI redraws."""
     current_time = time.time()
     if scripts_dir in _dir_cache:
         cache_time, files = _dir_cache[scripts_dir]
         if current_time - cache_time < 2.0:  # 2-second cache
             return files
             
+    files = []
     try:
-        files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+        for root, dirs, filenames in os.walk(scripts_dir):
+            # Exclude hidden directories and __pycache__ to optimize traversal speed
+            dirs[:] = [d for d in dirs if not d.startswith('.') and d != '__pycache__']
+            
+            for filename in filenames:
+                if filename.endswith('.py'):
+                    rel_dir = os.path.relpath(root, scripts_dir)
+                    if rel_dir == '.':
+                        rel_path = filename
+                    else:
+                        # Standardize on forward slashes for internal referencing across OSes
+                        rel_path = os.path.join(rel_dir, filename).replace('\\', '/')
+                    files.append(rel_path)
     except Exception:
-        files = []
+        pass
         
     _dir_cache[scripts_dir] = (current_time, files)
     return files

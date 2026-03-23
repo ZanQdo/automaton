@@ -77,7 +77,8 @@ def get_available_scripts(self, context):
                 break
                 
         if scripts_dir and os.path.isdir(scripts_dir):
-            py_files = [f for f in os.listdir(scripts_dir) if f.endswith('.py')]
+            # Use the core helper which now recursively fetches subfolder paths
+            py_files = core.get_cached_py_files(scripts_dir)
             for f in sorted(py_files):
                 items.append((f, os.path.splitext(f)[0], ""))
     except Exception:
