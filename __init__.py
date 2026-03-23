@@ -35,7 +35,7 @@ def get_addon_version():
 def draw_statusbar(self, context):
     layout = self.layout
     layout.separator()
-    layout.label(text=f"Automaton {get_addon_version()}")
+    layout.label(text=f"🤖 Automaton {get_addon_version()}")
 
 # ------------------------------------------------------------------------
 #    Registration
