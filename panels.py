@@ -33,7 +33,7 @@ class AUTOMATON_PT_panel_base:
             return False
             
         header_row = layout.row()
-        header_row.label(text=title, icon='FILE_SCRIPT')
+        header_row.label(text=title)
         
         col = layout.column()
         scene = context.scene
@@ -46,9 +46,9 @@ class AUTOMATON_PT_panel_base:
             
             if target.endswith('/'):
                 if target == './':
-                    display_name = "[All Scripts]"
+                    display_name = "All Scripts"
                 else:
-                    display_name = f"[{target[:-1]}]"
+                    display_name = target[:-1]
                 icon_type = 'FILE_FOLDER'
             else:
                 display_name = os.path.splitext(target)[0]
