@@ -78,7 +78,12 @@ def get_available_scripts(self, context):
         if scripts_dir and os.path.isdir(scripts_dir):
             py_files, py_dirs = core.get_cached_items(scripts_dir)
             
-            for d in sorted(py_dirs):
+            for i, d in enumerate(sorted(py_dirs)):
+                
+                # Insert a visual separator line between groups
+                if i > 0:
+                    items.append(("", "", ""))
+                
                 if d == '.':
                     items.append(('./', "[All Scripts]", "Run all scripts in the root directory"))
                     for f in sorted(py_files):
