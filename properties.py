@@ -59,7 +59,9 @@ def auto_detect_scripts_path(self, context):
 
 def get_available_scripts(self, context):
     """Callback to populate the EnumProperty with scripts and directories from the resolved path."""
-    items = [("NONE", "None", "No script or directory selected")]
+    # Tuples contain: (identifier, name, description, icon, unique_number)
+    # Blender strictly requires ALL items in a dynamic enum to have the exact same tuple length.
+    items = [("NONE", "None", "No script or directory selected", 'NONE', 0)]
     try:
         addon = context.preferences.addons.get(__package__)
         if not addon:
@@ -78,24 +80,30 @@ def get_available_scripts(self, context):
         if scripts_dir and os.path.isdir(scripts_dir):
             py_files, py_dirs = core.get_cached_items(scripts_dir)
             
+            idx = 1
             for i, d in enumerate(sorted(py_dirs)):
                 
                 # Insert a visual separator line between groups
                 if i > 0:
-                    items.append(("", "", ""))
+                    items.append(("", "", "", 'NONE', idx))
+                    idx += 1
                 
                 if d == '.':
-                    items.append(('./', "[All Scripts]", "Run all scripts in the root directory"))
+                    items.append(('./', "[Root Directory]", "Run all scripts in the root directory", 'FILE_FOLDER', idx))
+                    idx += 1
                     for f in sorted(py_files):
                         if '/' not in f:
-                            items.append((f, os.path.splitext(f)[0], "Run this script"))
+                            items.append((f, os.path.splitext(f)[0], "Run this script", 'FILE_SCRIPT', idx))
+                            idx += 1
                 else:
-                    items.append((d + '/', f"[{d}]", f"Run all scripts in {d}"))
+                    items.append((d + '/', f"[{d}] (Directory)", f"Run all scripts in {d}", 'FILE_FOLDER', idx))
+                    idx += 1
                     prefix = d + '/'
                     for f in sorted(py_files):
                         if f.startswith(prefix) and '/' not in f[len(prefix):]:
                             name = os.path.splitext(os.path.basename(f))[0]
-                            items.append((f, f"[{d}] {name}", "Run this script"))
+                            items.append((f, f"[{d}] {name}", "Run this script", 'FILE_SCRIPT', idx))
+                            idx += 1
     except Exception:
         pass
         

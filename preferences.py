@@ -46,8 +46,23 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         info_row = row.row(align=True)
         info_row.enabled = item.enabled
         
-        script_name = os.path.splitext(item.script_file)[0] if item.script_file and item.script_file != 'NONE' else "No Target Selected"
-        info_row.label(text=script_name, icon='TEXT')
+        # Visually differenciate Directories vs Files in the List
+        if item.script_file and item.script_file != 'NONE':
+            is_dir = item.script_file.endswith('/')
+            if is_dir:
+                if item.script_file == './':
+                    script_name = "[Root Directory]"
+                else:
+                    script_name = f"[{item.script_file[:-1]}]"
+                icon_type = 'FILE_FOLDER'
+            else:
+                script_name = os.path.splitext(item.script_file)[0]
+                icon_type = 'FILE_SCRIPT'
+        else:
+            script_name = "No Target Selected"
+            icon_type = 'ERROR'
+            
+        info_row.label(text=script_name, icon=icon_type)
         
         try:
             handler_label = item.bl_rna.properties['handler_type'].enum_items[item.handler_type].name
@@ -105,7 +120,7 @@ def draw_rule_details(layout, rule, project_idx):
             clear_op.project_index = project_idx
             clear_op.is_rule_prop = True
         
-    draw_row("script_file", "Target", 'TEXT')
+    draw_row("script_file", "Target", 'FILE_SCRIPT')
     draw_row("handler_type", "Trigger", 'PLAY')
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     
