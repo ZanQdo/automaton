@@ -89,20 +89,20 @@ def get_available_scripts(self, context):
                     idx += 1
                 
                 if d == '.':
-                    items.append(('./', "[Root Directory]", "Run all scripts in the root directory", 'FILE_FOLDER', idx))
+                    items.append(('./', "All Scripts", "Run all scripts in the root directory", 'FILE_FOLDER', idx))
                     idx += 1
                     for f in sorted(py_files):
                         if '/' not in f:
                             items.append((f, os.path.splitext(f)[0], "Run this script", 'FILE_SCRIPT', idx))
                             idx += 1
                 else:
-                    items.append((d + '/', f"[{d}] (Directory)", f"Run all scripts in {d}", 'FILE_FOLDER', idx))
+                    items.append((d + '/', d, f"Run all scripts in {d}", 'FILE_FOLDER', idx))
                     idx += 1
                     prefix = d + '/'
                     for f in sorted(py_files):
                         if f.startswith(prefix) and '/' not in f[len(prefix):]:
                             name = os.path.splitext(os.path.basename(f))[0]
-                            items.append((f, f"[{d}] {name}", "Run this script", 'FILE_SCRIPT', idx))
+                            items.append((f, f"{d} - {name}", "Run this script", 'FILE_SCRIPT', idx))
                             idx += 1
     except Exception:
         pass

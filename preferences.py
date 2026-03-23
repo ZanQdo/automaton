@@ -51,12 +51,16 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
             is_dir = item.script_file.endswith('/')
             if is_dir:
                 if item.script_file == './':
-                    script_name = "[Root Directory]"
+                    script_name = "All Scripts"
                 else:
-                    script_name = f"[{item.script_file[:-1]}]"
+                    script_name = item.script_file[:-1]
                 icon_type = 'FILE_FOLDER'
             else:
-                script_name = os.path.splitext(item.script_file)[0]
+                if '/' in item.script_file:
+                    d, f = item.script_file.rsplit('/', 1)
+                    script_name = f"{d} - {os.path.splitext(f)[0]}"
+                else:
+                    script_name = os.path.splitext(item.script_file)[0]
                 icon_type = 'FILE_SCRIPT'
         else:
             script_name = "No Target Selected"
