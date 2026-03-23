@@ -425,9 +425,10 @@ class AUTOMATON_OT_filter_icon(bpy.types.Operator):
         return {'FINISHED'}
 
 class AUTOMATON_OT_folder_tooltip(bpy.types.Operator):
+    # Keeping the original bl_idname to preserve compatibility with existing UI calls
     bl_idname = "automaton.folder_tooltip"
-    bl_label = "Folder Targets"
-    bl_description = "Folder Targets Tooltip"
+    bl_label = "Directory Targets"
+    bl_description = "Directory Targets Tooltip"
     bl_options = {'INTERNAL'}
     
     message: bpy.props.StringProperty()
@@ -435,7 +436,11 @@ class AUTOMATON_OT_folder_tooltip(bpy.types.Operator):
     @classmethod
     def description(cls, context, properties):
         if properties and properties.message:
-            return properties.message
+            # Strip the redundant line passed from the drawing logic
+            msg = properties.message
+            if msg.startswith("Targeted Scripts:\n"):
+                return msg.replace("Targeted Scripts:\n", "", 1)
+            return msg
         return "Targeted Scripts"
         
     def execute(self, context):
