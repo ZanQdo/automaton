@@ -89,7 +89,7 @@ def get_available_scripts(self, context):
                     idx += 1
                 
                 if d == '.':
-                    items.append(('./', "All Scripts", "Run all scripts in the root directory", 'FILE_FOLDER', idx))
+                    items.append(('./', "All Scripts", "Run all scripts in the script directory", 'FILE_FOLDER', idx))
                     idx += 1
                     for f in sorted(py_files):
                         if '/' not in f:
