@@ -47,6 +47,9 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         info_row.enabled = item.enabled
         
         # Visually differenciate Directories vs Files in the List
+        is_dir = False
+        tooltip_msg = ""
+        
         if item.script_file and item.script_file != 'NONE':
             is_dir = item.script_file.endswith('/')
             if is_dir:
@@ -55,6 +58,30 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
                 else:
                     script_name = item.script_file[:-1]
                 icon_type = 'FILE_FOLDER'
+                
+                # Retrieve files for tooltip
+                try:
+                    scripts_dir = core.get_scripts_dir(data) # 'data' here is the AutomatonProject instance
+                    if scripts_dir:
+                        py_files, _ = core.get_cached_items(scripts_dir)
+                        if item.script_file == './':
+                            target_files = [f for f in py_files if '/' not in f]
+                        else:
+                            prefix = item.script_file
+                            target_files = [os.path.basename(f) for f in py_files if f.startswith(prefix) and '/' not in f[len(prefix):]]
+                            
+                        if target_files:
+                            if len(target_files) > 15:
+                                display_files = target_files[:15]
+                                display_files.append(f"... and {len(target_files) - 15} more")
+                                tooltip_msg = "Targeted Scripts:\n• " + "\n• ".join(display_files)
+                            else:
+                                tooltip_msg = "Targeted Scripts:\n• " + "\n• ".join(target_files)
+                        else:
+                            tooltip_msg = "No scripts found in this directory."
+                except Exception:
+                    tooltip_msg = "Could not read directory contents."
+                    
             else:
                 if '/' in item.script_file:
                     d, f = item.script_file.rsplit('/', 1)
@@ -66,7 +93,13 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
             script_name = "No Target Selected"
             icon_type = 'ERROR'
             
-        info_row.label(text=script_name, icon=icon_type)
+        # Draw the icon as the tooltip operator, and the text as a standard label so the row remains selectable
+        if is_dir:
+            op = info_row.operator("automaton.folder_tooltip", text="", icon=icon_type, emboss=False)
+            op.message = tooltip_msg
+            info_row.label(text=script_name)
+        else:
+            info_row.label(text=script_name, icon=icon_type)
         
         try:
             handler_label = item.bl_rna.properties['handler_type'].enum_items[item.handler_type].name

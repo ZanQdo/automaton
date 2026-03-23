@@ -424,6 +424,23 @@ class AUTOMATON_OT_filter_icon(bpy.types.Operator):
     def execute(self, context):
         return {'FINISHED'}
 
+class AUTOMATON_OT_folder_tooltip(bpy.types.Operator):
+    bl_idname = "automaton.folder_tooltip"
+    bl_label = "Folder Targets"
+    bl_description = "Folder Targets Tooltip"
+    bl_options = {'INTERNAL'}
+    
+    message: bpy.props.StringProperty()
+    
+    @classmethod
+    def description(cls, context, properties):
+        if properties and properties.message:
+            return properties.message
+        return "Targeted Scripts"
+        
+    def execute(self, context):
+        return {'FINISHED'}
+
 class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
     bl_idname = "automaton.dry_run_rule"
     bl_label = "Dry Run Target List"
@@ -504,5 +521,6 @@ classes = (
     AUTOMATON_OT_pick_rule_path,
     AUTOMATON_OT_cooldown_icon,
     AUTOMATON_OT_filter_icon,
+    AUTOMATON_OT_folder_tooltip,
     AUTOMATON_OT_dry_run_rule,
 )
