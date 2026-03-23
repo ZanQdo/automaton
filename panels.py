@@ -13,15 +13,21 @@ class AUTOMATON_PT_panel_base:
 
     def draw_scripts_box(self, layout, context, scripts_dir, active_rules, title):
         # Uses a throttled cached directory read instead of blocking disk I/O
-        py_files = core.get_cached_py_files(scripts_dir)
-        if not py_files:
+        try:
+            py_files, py_dirs = core.get_cached_items(scripts_dir)
+            all_targets = py_files + [d + '/' for d in py_dirs]
+        except ValueError:
+            # Fallback if old cache format is still in memory during reload
+            return False
+            
+        if not all_targets:
             return False
             
         valid_scripts = {}
-        for py_file in py_files:
-            script_rules = [r for r in active_rules if r.script_file == py_file]
+        for target in all_targets:
+            script_rules = [r for r in active_rules if r.script_file == target]
             if script_rules:
-                valid_scripts[py_file] = script_rules
+                valid_scripts[target] = script_rules
 
         if not valid_scripts:
             return False
@@ -33,19 +39,28 @@ class AUTOMATON_PT_panel_base:
         scene = context.scene
         disabled_local = [d.rule_id for d in scene.automaton_disabled_rules]
 
-        for py_file in sorted(valid_scripts.keys()):
+        for target in sorted(valid_scripts.keys()):
             script_col = col.column(align=True)
             
-            full_path = os.path.join(scripts_dir, py_file)
-            display_name = os.path.splitext(py_file)[0]
+            full_path = os.path.normpath(os.path.join(scripts_dir, target))
+            
+            if target.endswith('/'):
+                if target == './':
+                    display_name = "[All Scripts]"
+                else:
+                    display_name = f"[{target[:-1]}]"
+                icon_type = 'FILE_FOLDER'
+            else:
+                display_name = os.path.splitext(target)[0]
+                icon_type = 'PLAY'
             
             # Big playable script button
             btn_row = script_col.row(align=True)
             btn_row.scale_y = 1.2
-            op = btn_row.operator("automaton.run_script", text=display_name, icon='PLAY')
+            op = btn_row.operator("automaton.run_script", text=display_name, icon=icon_type)
             op.filepath = full_path
             
-            rule_list = [r for r in valid_scripts[py_file] if getattr(r, 'enabled', True)]
+            rule_list = [r for r in valid_scripts[target] if getattr(r, 'enabled', True)]
             if rule_list:
                 for r in rule_list:
                     rule_id = core.get_rule_id(r)
@@ -84,7 +99,7 @@ class AUTOMATON_PT_panel_base:
         if not addon: return
         prefs = addon.preferences
         
-        if len(prefs.folders) == 0:
+        if len(prefs.projects) == 0:
             layout.label(text="No projects configured.", icon='ERROR')
             layout.operator("preferences.addon_show", text="Open Preferences", icon='PREFERENCES').module = __package__
             return
@@ -97,26 +112,26 @@ class AUTOMATON_PT_panel_base:
         
         has_valid_scripts = False
         
-        for folder in prefs.folders:
-            scripts_dir = core.get_scripts_dir(folder)
+        for project in prefs.projects:
+            scripts_dir = core.get_scripts_dir(project)
             if not scripts_dir or not os.path.isdir(scripts_dir):
                 continue
             
             project_root_norm = ""
-            if folder.project_root:
-                project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root))).replace('\\', '/')
+            if project.project_root:
+                project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(project.project_root))).replace('\\', '/')
                 if not project_root_norm.endswith('/'):
                     project_root_norm += '/'
                     
             precalc_paths = (filename, filepath_norm, project_root_norm)
                 
             active_rules = []
-            for rule in folder.rules:
-                if core.check_rule_conditions(folder, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude, precalc_paths):
+            for rule in project.rules:
+                if core.check_rule_conditions(project, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude, precalc_paths):
                     active_rules.append(rule)
                     
             if active_rules:
-                title = folder.name if folder.name else "Project Scripts"
+                title = project.name if project.name else "Project Scripts"
                 if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
                     has_valid_scripts = True
                     

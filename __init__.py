@@ -5,15 +5,10 @@ if "bpy" in locals():
     import importlib
     if "core" in locals():
         importlib.reload(core)
-    if "properties" in locals():
         importlib.reload(properties)
-    if "operators" in locals():
         importlib.reload(operators)
-    if "preferences" in locals():
         importlib.reload(preferences)
-    if "panels" in locals():
         importlib.reload(panels)
-    if "handlers" in locals():
         importlib.reload(handlers)
 
 from . import core, properties, operators, preferences, panels, handlers
@@ -56,16 +51,16 @@ def sync_ui_with_configs():
             preferences.update_panel_category(addon_prefs, bpy.context)
         
         # Bootstrap Kitsu root if there are no projects configured yet
-        if len(addon_prefs.folders) == 0:
+        if len(addon_prefs.projects) == 0:
             kitsu_root = core.get_kitsu_project_root(bpy.context)
             if kitsu_root:
-                folder = addon_prefs.folders.add()
-                folder.name = "Kitsu Project"
-                folder.project_root = kitsu_root
+                project = addon_prefs.projects.add()
+                project.name = "Kitsu Project"
+                project.project_root = kitsu_root
         
-        for folder in addon_prefs.folders:
-            if folder.project_root:
-                core.load_config(bpy.context, folder)
+        for project in addon_prefs.projects:
+            if project.project_root:
+                core.load_config(bpy.context, project)
             
     return None
 

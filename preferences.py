@@ -46,7 +46,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         info_row = row.row(align=True)
         info_row.enabled = item.enabled
         
-        script_name = os.path.splitext(item.script_file)[0] if item.script_file and item.script_file != 'NONE' else "No Script Selected"
+        script_name = os.path.splitext(item.script_file)[0] if item.script_file and item.script_file != 'NONE' else "No Target Selected"
         info_row.label(text=script_name, icon='TEXT')
         
         try:
@@ -76,7 +76,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         handler_row.label(text=handler_label)
 
 
-def draw_rule_details(layout, rule, folder_idx):
+def draw_rule_details(layout, rule, project_idx):
     """Draws a clean property split form for the selected rule in the UIList"""
     box = layout.box()
     if not rule:
@@ -97,15 +97,15 @@ def draw_rule_details(layout, rule, folder_idx):
         if is_relative_path:
             op = right.operator("automaton.pick_rule_path", icon='FILE_FOLDER', text="")
             op.prop_name = prop_name
-            op.folder_index = folder_idx
+            op.project_index = project_idx
             
         if show_clear:
             clear_op = right.operator("automaton.clear_string", icon='X', text="")
             clear_op.target = prop_name
-            clear_op.folder_index = folder_idx
+            clear_op.project_index = project_idx
             clear_op.is_rule_prop = True
         
-    draw_row("script_file", "Script", 'TEXT')
+    draw_row("script_file", "Target", 'TEXT')
     draw_row("handler_type", "Trigger", 'PLAY')
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     
@@ -120,8 +120,8 @@ def draw_rule_details(layout, rule, folder_idx):
     if rule.script_file and rule.script_file != 'NONE':
         addon = bpy.context.preferences.addons.get(__package__)
         if addon:
-            folder = addon.preferences.folders[folder_idx]
-            scripts_dir = core.get_scripts_dir(folder)
+            project = addon.preferences.projects[project_idx]
+            scripts_dir = core.get_scripts_dir(project)
             if scripts_dir:
                 col.separator()
                 
@@ -130,8 +130,8 @@ def draw_rule_details(layout, rule, folder_idx):
                 
                 btn_text = "Scan Project for Matches"
                 op = run_row.operator("automaton.dry_run_rule", text=btn_text, icon='CONSOLE')
-                op.folder_index = folder_idx
-                op.rule_index = folder.active_rule_index
+                op.project_index = project_idx
+                op.rule_index = project.active_rule_index
 
 
 # ------------------------------------------------------------------------
@@ -156,7 +156,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         default=True
     )
     
-    folders: bpy.props.CollectionProperty(type=properties.AutomatonFolder)
+    projects: bpy.props.CollectionProperty(type=properties.AutomatonProject)
 
     def draw(self, context):
         layout = self.layout
@@ -190,26 +190,26 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         proj_col.label(text="Project Configurations:")
         
         row = layout.row()
-        row.operator("automaton.add_folder", text="Add New Project", icon='NEWFOLDER')
+        row.operator("automaton.add_project", text="Add New Project", icon='NEWFOLDER')
         
-        if len(self.folders) == 0:
+        if len(self.projects) == 0:
             empty_box = layout.box()
             empty_box.label(text="No projects configured. Click 'Add New Project' to begin.", icon='INFO')
             return
             
-        for i, folder in enumerate(self.folders):
+        for i, project in enumerate(self.projects):
             box = layout.box()
             row = box.row(align=True)
-            row.prop(folder, "expanded", icon='TRIA_DOWN' if folder.expanded else 'TRIA_RIGHT', text="", emboss=False)
-            row.prop(folder, "name", text="")
+            row.prop(project, "expanded", icon='TRIA_DOWN' if project.expanded else 'TRIA_RIGHT', text="", emboss=False)
+            row.prop(project, "name", text="")
             
-            remove_op = row.operator("automaton.remove_folder", text="", icon='X')
+            remove_op = row.operator("automaton.remove_project", text="", icon='X')
             remove_op.index = i
             
-            if folder.expanded:
-                self.draw_single_project(box, folder, i)
+            if project.expanded:
+                self.draw_single_project(box, project, i)
 
-    def draw_single_project(self, box, folder, folder_idx):
+    def draw_single_project(self, box, project, project_idx):
         col = box.column()
         
         col.label(text="Project Paths", icon='FILE_FOLDER')
@@ -226,21 +226,21 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             
             right = split.row(align=True)
             right.label(icon=icon_name)
-            right.prop(folder, prop_name, text="")
+            right.prop(project, prop_name, text="")
             
             pick_op = right.operator(target_op, icon='FILE_FOLDER', text="")
             pick_op.target = prop_name
-            pick_op.folder_index = folder_idx
+            pick_op.project_index = project_idx
             
             clear_op = right.operator("automaton.clear_string", icon='X', text="")
             clear_op.target = prop_name
-            clear_op.folder_index = folder_idx
+            clear_op.project_index = project_idx
             clear_op.is_rule_prop = False
 
         draw_path_row("project_root", "Project Root", 'FILE_FOLDER', "automaton.pick_absolute_path")
         draw_path_row("scripts_rel_path", "Scripts Sub-path", 'FILE_FOLDER', "automaton.pick_path")
         
-        scripts_dir = core.get_scripts_dir(folder)
+        scripts_dir = core.get_scripts_dir(project)
         if not scripts_dir or not os.path.isdir(scripts_dir):
             err_box = path_col.box()
             err_box.alert = True
@@ -258,29 +258,29 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         t_col.label(text="Rules List:", icon='TIME')
         
         list_row = t_col.row()
-        list_row.template_list("AUTOMATON_UL_rules", "", folder, "rules", folder, "active_rule_index", rows=8)
+        list_row.template_list("AUTOMATON_UL_rules", "", project, "rules", project, "active_rule_index", rows=8)
         
         ctrl_col = list_row.column(align=True)
         add_rule_op = ctrl_col.operator("automaton.add_rule", text="", icon='ADD')
-        add_rule_op.folder_index = folder_idx
+        add_rule_op.project_index = project_idx
         
         dup_rule_op = ctrl_col.operator("automaton.duplicate_rule", text="", icon='COPYDOWN')
-        dup_rule_op.folder_index = folder_idx
+        dup_rule_op.project_index = project_idx
         
         rm_rule_op = ctrl_col.operator("automaton.remove_rule", text="", icon='REMOVE')
-        rm_rule_op.folder_index = folder_idx
+        rm_rule_op.project_index = project_idx
         
         ctrl_col.separator()
         up_op = ctrl_col.operator("automaton.move_rule", text="", icon='TRIA_UP')
-        up_op.folder_index = folder_idx
+        up_op.project_index = project_idx
         up_op.direction = 'UP'
         
         down_op = ctrl_col.operator("automaton.move_rule", text="", icon='TRIA_DOWN')
-        down_op.folder_index = folder_idx
+        down_op.project_index = project_idx
         down_op.direction = 'DOWN'
 
-        if len(folder.rules) > 0 and folder.active_rule_index < len(folder.rules):
-            draw_rule_details(t_col, folder.rules[folder.active_rule_index], folder_idx)
+        if len(project.rules) > 0 and project.active_rule_index < len(project.rules):
+            draw_rule_details(t_col, project.rules[project.active_rule_index], project_idx)
 
 classes = (
     AUTOMATON_UL_rules,

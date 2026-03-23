@@ -9,7 +9,7 @@ _is_loading_config = False
 
 # --- PERFORMANCE CACHES ---
 _script_cache = {}          # {filepath: (mtime, compiled_code)}
-_dir_cache = {}             # {dirpath: (timestamp, [files])}
+_items_cache = {}           # {dirpath: (timestamp, (files, dirs))}
 _history_cache = None       # In-memory dict of execution history
 _history_dirty = False      # Flag for delayed saving
 
@@ -17,16 +17,16 @@ _history_dirty = False      # Flag for delayed saving
 #    Path Resolution Helpers
 # ------------------------------------------------------------------------
 
-def get_scripts_dir(folder):
+def get_scripts_dir(project):
     """Resolves the absolute path to the scripts directory based on project root and relative path."""
-    if not folder.project_root:
+    if not project.project_root:
         return ""
-    root = bpy.path.abspath(folder.project_root)
+    root = bpy.path.abspath(project.project_root)
     
-    if not folder.scripts_rel_path:
+    if not project.scripts_rel_path:
         return os.path.normpath(root)
         
-    raw_rel = folder.scripts_rel_path
+    raw_rel = project.scripts_rel_path
     if raw_rel.startswith('//'):
         raw_rel = raw_rel[2:]
         
@@ -43,40 +43,44 @@ def get_kitsu_project_root(context):
                     return addon.preferences.project_root_dir
     return ""
 
-def get_cached_py_files(scripts_dir):
-    """Throttles recursive directory walks to prevent lag during Blender's constant UI redraws."""
+def get_cached_items(scripts_dir):
+    """Throttles recursive directory walks and returns a tuple of (files, directories)."""
     current_time = time.time()
-    if scripts_dir in _dir_cache:
-        cache_time, files = _dir_cache[scripts_dir]
+    if scripts_dir in _items_cache:
+        cache_time, items = _items_cache[scripts_dir]
         if current_time - cache_time < 2.0:  # 2-second cache
-            return files
+            return items
             
     files = []
+    dirs = ['.'] # Include root as a selectable target
+    
     try:
-        for root, dirs, filenames in os.walk(scripts_dir):
+        for root, dirnames, filenames in os.walk(scripts_dir):
             # Exclude hidden directories and __pycache__ to optimize traversal speed
-            dirs[:] = [d for d in dirs if not d.startswith('.') and d != '__pycache__']
+            dirnames[:] = [d for d in dirnames if not d.startswith('.') and d != '__pycache__']
             
+            rel_root = os.path.relpath(root, scripts_dir)
+            if rel_root != '.':
+                dirs.append(rel_root.replace('\\', '/'))
+
             for filename in filenames:
                 if filename.endswith('.py'):
-                    rel_dir = os.path.relpath(root, scripts_dir)
-                    if rel_dir == '.':
-                        rel_path = filename
+                    if rel_root == '.':
+                        files.append(filename)
                     else:
-                        # Standardize on forward slashes for internal referencing across OSes
-                        rel_path = os.path.join(rel_dir, filename).replace('\\', '/')
-                    files.append(rel_path)
+                        files.append(os.path.join(rel_root, filename).replace('\\', '/'))
     except Exception:
         pass
         
-    _dir_cache[scripts_dir] = (current_time, files)
-    return files
+    items = (files, dirs)
+    _items_cache[scripts_dir] = (current_time, items)
+    return items
 
 # ------------------------------------------------------------------------
 #    Rule Validation / Path Matching Logic
 # ------------------------------------------------------------------------
 
-def check_rule_conditions(folder, filepath, file_filter, file_exclude, scope_include, scope_exclude, precalc_paths=None):
+def check_rule_conditions(project, filepath, file_filter, file_exclude, scope_include, scope_exclude, precalc_paths=None):
     """Evaluates if a given blend file matches the flat rule scoping criteria."""
     
     # Unpack precalculated paths to save CPU cycles inside loops
@@ -86,8 +90,8 @@ def check_rule_conditions(folder, filepath, file_filter, file_exclude, scope_inc
         filename = os.path.basename(filepath) if filepath else ""
         filepath_norm = os.path.normcase(os.path.abspath(filepath)).replace('\\', '/') if filepath else ""
         project_root_norm = ""
-        if folder and folder.project_root:
-            project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root))).replace('\\', '/')
+        if project and project.project_root:
+            project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(project.project_root))).replace('\\', '/')
             if not project_root_norm.endswith('/'):
                 project_root_norm += '/'
 
@@ -166,19 +170,19 @@ def get_rule_id(rule):
 #    JSON Configuration Handlers
 # ------------------------------------------------------------------------
 
-def get_config_path(folder):
-    scripts_dir = get_scripts_dir(folder)
+def get_config_path(project):
+    scripts_dir = get_scripts_dir(project)
     if not scripts_dir or not os.path.isdir(scripts_dir):
         return None
     return os.path.join(scripts_dir, 'automaton_config.json')
 
-def save_config(context, folder):
-    config_path = get_config_path(folder)
+def save_config(context, project):
+    config_path = get_config_path(project)
     if not config_path: 
         return
         
-    data = {"name": folder.name, "rules": []}
-    for rule in folder.rules:
+    data = {"name": project.name, "rules": []}
+    for rule in project.rules:
         data["rules"].append({
             "script_file": rule.script_file,
             "handler_type": rule.handler_type,
@@ -196,12 +200,12 @@ def save_config(context, folder):
     except Exception as e:
         print(f"Automaton: Error saving config: {e}")
 
-def load_config(context, folder):
+def load_config(context, project):
     global _is_loading_config
-    config_path = get_config_path(folder)
+    config_path = get_config_path(project)
     
     _is_loading_config = True
-    folder.rules.clear()
+    project.rules.clear()
     
     if config_path and os.path.exists(config_path):
         try:
@@ -209,12 +213,12 @@ def load_config(context, folder):
                 data = json.load(f)
                 
             if isinstance(data, dict) and "name" in data:
-                folder.name = data.get("name", "New Project")
+                project.name = data.get("name", "New Project")
                 
             rules_data = data if isinstance(data, list) else data.get("rules", [])
             
             for item in rules_data:
-                rule = folder.rules.add()
+                rule = project.rules.add()
                 for key in ["script_file", "handler_type", "file_filter", "file_exclude", "dir_scope_include", "dir_scope_exclude"]:
                     setattr(rule, key, item.get(key, getattr(rule, key)))
                 rule.cooldown_hours = item.get("cooldown_hours", 0.0)
@@ -291,7 +295,7 @@ def get_compiled_script(filepath):
         print(f"Automaton Compile Error ({filepath}): {e}")
         return None
 
-def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs):
+def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwargs):
     scene = bpy.context.scene
     disabled_local_ids = []
     if scene and hasattr(scene, "automaton_disabled_rules"):
@@ -304,8 +308,8 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs
     filepath_norm = os.path.normcase(os.path.abspath(current_file)).replace('\\', '/') if current_file else ""
     project_root_norm = ""
     
-    if folder and folder.project_root:
-        project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(folder.project_root))).replace('\\', '/')
+    if project and project.project_root:
+        project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(project.project_root))).replace('\\', '/')
         if not project_root_norm.endswith('/'):
             project_root_norm += '/'
             
@@ -333,7 +337,7 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs
         
         # Check Scopes using pre-calculated paths
         if not check_rule_conditions(
-            folder, current_file, r_filter, r_exclude, r_scope_in, r_scope_ex, precalc_paths
+            project, current_file, r_filter, r_exclude, r_scope_in, r_scope_ex, precalc_paths
         ):
             continue
         
@@ -348,37 +352,54 @@ def execute_rules(folder, scripts_dir, handler_name, rules_list, *args, **kwargs
             if (current_time - last_run) < (r_cooldown * 3600.0):
                 continue
 
-        filepath = os.path.join(scripts_dir, r_script)
-        code_obj = get_compiled_script(filepath)
+        filepath = os.path.normpath(os.path.join(scripts_dir, r_script))
         
-        if code_obj:
+        scripts_to_run = []
+        if os.path.isdir(filepath):
             try:
-                script_globals = {
-                    "__builtins__": __builtins__,
-                    "bpy": bpy,
-                    "AUTOMATON_TRIGGER": handler_name,
-                    "AUTOMATON_SCOPE": r_scope_in,
-                    "AUTOMATON_ARGS": args,
-                    "AUTOMATON_KWARGS": kwargs
-                }
-                exec(code_obj, script_globals)
-                
-                if r_cooldown > 0.0:
-                    history[local_rule_id] = current_time
-                    schedule_history_save()
+                # Flat execution: only immediate .py files in the selected directory
+                for f in sorted(os.listdir(filepath)):
+                    if f.endswith('.py'):
+                        scripts_to_run.append(os.path.join(filepath, f))
+            except OSError:
+                continue
+        elif os.path.isfile(filepath):
+            scripts_to_run.append(filepath)
 
-            except Exception as e:
-                print(f"Automaton Error [{handler_name}]: Failed to run {r_script}")
-                traceback.print_exc()
+        if not scripts_to_run:
+            continue
+
+        ran_at_least_one = False
+        for sp in scripts_to_run:
+            code_obj = get_compiled_script(sp)
+            if code_obj:
+                try:
+                    script_globals = {
+                        "__builtins__": __builtins__,
+                        "bpy": bpy,
+                        "AUTOMATON_TRIGGER": handler_name,
+                        "AUTOMATON_SCOPE": r_scope_in,
+                        "AUTOMATON_ARGS": args,
+                        "AUTOMATON_KWARGS": kwargs
+                    }
+                    exec(code_obj, script_globals)
+                    ran_at_least_one = True
+                except Exception as e:
+                    print(f"Automaton Error [{handler_name}]: Failed to run {os.path.basename(sp)}")
+                    traceback.print_exc()
+                    
+        if ran_at_least_one and r_cooldown > 0.0:
+            history[local_rule_id] = current_time
+            schedule_history_save()
 
 def run_automated_scripts(handler_name, addon_id="automaton", *args, **kwargs):
     addon_prefs = bpy.context.preferences.addons.get(addon_id)
     if not addon_prefs: return
         
-    for folder in addon_prefs.preferences.folders:
-        scripts_dir = get_scripts_dir(folder)
-        if scripts_dir and os.path.isdir(scripts_dir) and folder.rules:
-            execute_rules(folder, scripts_dir, handler_name, folder.rules, *args, **kwargs)
+    for project in addon_prefs.preferences.projects:
+        scripts_dir = get_scripts_dir(project)
+        if scripts_dir and os.path.isdir(scripts_dir) and project.rules:
+            execute_rules(project, scripts_dir, handler_name, project.rules, *args, **kwargs)
 
 def register_core_timers():
     if not bpy.app.timers.is_registered(_timer_save_history):

@@ -19,10 +19,10 @@ def trigger_save(self, context):
     if hasattr(self, "rules") and hasattr(self, "project_root"):  
         core.save_config(context, self)
     elif hasattr(self, "script_file"):  
-        for folder in prefs.folders:
-            for rule in folder.rules:
+        for project in prefs.projects:
+            for rule in project.rules:
                 if rule.as_pointer() == self.as_pointer():
-                    core.save_config(context, folder)
+                    core.save_config(context, project)
                     return
 
 def trigger_load(self, context):
@@ -40,7 +40,6 @@ def auto_detect_scripts_path(self, context):
     if self.project_root:
         is_kitsu = False
         
-        # Safely check if core has the kitsu helper, otherwise fallback gracefully
         if hasattr(core, "get_kitsu_project_root"):
             kitsu_root = core.get_kitsu_project_root(context)
             if kitsu_root:
@@ -59,8 +58,8 @@ def auto_detect_scripts_path(self, context):
     trigger_load(self, context)
 
 def get_available_scripts(self, context):
-    """Callback to populate the EnumProperty with scripts from the resolved directory."""
-    items = [("NONE", "None", "No script selected")]
+    """Callback to populate the EnumProperty with scripts and directories from the resolved path."""
+    items = [("NONE", "None", "No script or directory selected")]
     try:
         addon = context.preferences.addons.get(__package__)
         if not addon:
@@ -68,19 +67,30 @@ def get_available_scripts(self, context):
         prefs = addon.preferences
         
         scripts_dir = None
-        for folder in prefs.folders:
-            for rule in folder.rules:
+        for project in prefs.projects:
+            for rule in project.rules:
                 if rule.as_pointer() == self.as_pointer():
-                    scripts_dir = core.get_scripts_dir(folder)
+                    scripts_dir = core.get_scripts_dir(project)
                     break
             if scripts_dir:
                 break
                 
         if scripts_dir and os.path.isdir(scripts_dir):
-            # Use the core helper which now recursively fetches subfolder paths
-            py_files = core.get_cached_py_files(scripts_dir)
-            for f in sorted(py_files):
-                items.append((f, os.path.splitext(f)[0], ""))
+            py_files, py_dirs = core.get_cached_items(scripts_dir)
+            
+            for d in sorted(py_dirs):
+                if d == '.':
+                    items.append(('./', "[All Scripts]", "Run all scripts in the root directory"))
+                    for f in sorted(py_files):
+                        if '/' not in f:
+                            items.append((f, os.path.splitext(f)[0], "Run this script"))
+                else:
+                    items.append((d + '/', f"[{d}]", f"Run all scripts in {d}"))
+                    prefix = d + '/'
+                    for f in sorted(py_files):
+                        if f.startswith(prefix) and '/' not in f[len(prefix):]:
+                            name = os.path.splitext(os.path.basename(f))[0]
+                            items.append((f, f"[{d}] {name}", "Run this script"))
     except Exception:
         pass
         
@@ -92,7 +102,7 @@ def get_available_scripts(self, context):
 
 SCOPE_HELP_STRING = (
     "Directory Wildcard Syntax:\n"
-    "  * = Matches any folders/characters (e.g., '*/characters/*')\n"
+    "  * = Matches any directories/characters (e.g., '*/characters/*')\n"
     "  ? = Matches any single character (e.g., 'shot_0?/')\n"
     "  // = Starts match strictly from Project Root (e.g., '//assets/')\n"
     "Auto-Wildcards:\n"
@@ -112,7 +122,7 @@ FILE_HELP_STRING = (
 
 class AutomatonRule(bpy.types.PropertyGroup):
     script_file: bpy.props.EnumProperty(
-        name="Script",
+        name="Target",
         items=get_available_scripts,
         update=trigger_save
     )
@@ -191,7 +201,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
 class AutomatonLocalOverride(bpy.types.PropertyGroup):
     rule_id: bpy.props.StringProperty()
 
-class AutomatonFolder(bpy.types.PropertyGroup):
+class AutomatonProject(bpy.types.PropertyGroup):
     name: bpy.props.StringProperty(
         name="Project Name",
         description="Name of the project configuration",
@@ -206,7 +216,7 @@ class AutomatonFolder(bpy.types.PropertyGroup):
     )
     scripts_rel_path: bpy.props.StringProperty(
         name="Scripts Sub-path",
-        description="Relative path from project root to the scripts folder",
+        description="Relative path from project root to the scripts directory",
         default="automaton",
         update=trigger_load
     )
@@ -221,5 +231,5 @@ class AutomatonFolder(bpy.types.PropertyGroup):
 classes = (
     AutomatonRule,
     AutomatonLocalOverride,
-    AutomatonFolder,
+    AutomatonProject,
 )
