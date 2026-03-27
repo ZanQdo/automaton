@@ -63,6 +63,10 @@ class AUTOMATON_PT_panel_base:
             rule_list = [r for r in valid_scripts[target] if getattr(r, 'enabled', True)]
             if rule_list:
                 for r in rule_list:
+                    # Hide 'none' trigger rules from the N-panel list
+                    if getattr(r, 'handler_type', '') == 'none':
+                        continue
+                        
                     rule_id = core.get_rule_id(r)
                     is_disabled = rule_id in disabled_local
                     
