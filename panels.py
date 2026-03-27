@@ -92,6 +92,24 @@ class AUTOMATON_PT_panel_base:
                         
                     info_row.label(text=rule_trigger_name)
                     
+            # List individual scripts underneath the directory target for manual execution
+            if target.endswith('/'):
+                if target == './':
+                    child_scripts = [f for f in py_files if '/' not in f]
+                else:
+                    child_scripts = [f for f in py_files if f.startswith(target) and '/' not in f[len(target):]]
+                
+                if child_scripts:
+                    script_col.separator(factor=0.2)
+                    for child in sorted(child_scripts):
+                        child_path = os.path.normpath(os.path.join(scripts_dir, child))
+                        child_name = os.path.splitext(os.path.basename(child))[0]
+                        
+                        child_row = script_col.row(align=True)
+                        child_row.separator(factor=2.0)
+                        op = child_row.operator("automaton.run_script", text=child_name, icon='PLAY')
+                        op.filepath = child_path
+                        
             col.separator(factor=0.5)
             
         layout.separator()
