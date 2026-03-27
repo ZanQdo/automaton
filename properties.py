@@ -142,6 +142,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
     handler_type: bpy.props.EnumProperty(
         name="Trigger",
         items=[
+            ('none', "None (Manual Only)", "Never triggers automatically, only shows in the N-panel for manual execution"),
             ('animation_playback_pre', "Before Animation Playback", "Run before starting animation playback"),
             ('animation_playback_post', "After Animation Playback", "Run after ending animation playback"),
             ('blend_import_pre', "Before Blend Import", "Run before linking or appending data"),
@@ -171,7 +172,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
             ('undo_pre', "Before Undo", "Run before loading an undo step"),
             ('undo_post', "After Undo", "Run after loading an undo step"),
         ],
-        default='load_post',
+        default='none',
         update=trigger_save
     )
     dir_scope_include: bpy.props.StringProperty(
