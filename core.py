@@ -12,6 +12,7 @@ _script_cache = {}          # {filepath: (mtime, compiled_code)}
 _items_cache = {}           # {dirpath: (timestamp, (files, dirs))}
 _history_cache = None       # In-memory dict of execution history
 _history_dirty = False      # Flag for delayed saving
+_session_history = set()    # {local_rule_id} for once-per-session tracking
 
 # ------------------------------------------------------------------------
 #    Path Resolution Helpers
@@ -190,7 +191,8 @@ def save_config(context, project):
             "file_exclude": rule.file_exclude,
             "dir_scope_include": rule.dir_scope_include,
             "dir_scope_exclude": rule.dir_scope_exclude,
-            "cooldown_hours": getattr(rule, "cooldown_hours", 0.0),
+            "cooldown_hours": rule.cooldown_hours,
+            "once_per_session": rule.once_per_session,
             "enabled": rule.enabled
         })
         
@@ -222,6 +224,7 @@ def load_config(context, project):
                 for key in ["script_file", "handler_type", "file_filter", "file_exclude", "dir_scope_include", "dir_scope_exclude"]:
                     setattr(rule, key, item.get(key, getattr(rule, key)))
                 rule.cooldown_hours = item.get("cooldown_hours", 0.0)
+                rule.once_per_session = item.get("once_per_session", False)
                 rule.enabled = item.get("enabled", True)
         except Exception as e:
             print(f"Automaton: Error loading config: {e}")
@@ -320,20 +323,20 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
 
     for rule in rules_list:
         is_dict = isinstance(rule, dict)
-        r_enabled = rule.get('enabled', True) if is_dict else getattr(rule, 'enabled', True)
-        r_handler = rule.get('handler_type') if is_dict else getattr(rule, 'handler_type', None)
+        r_enabled = rule.get('enabled', True) if is_dict else rule.enabled
+        r_handler = rule.get('handler_type') if is_dict else rule.handler_type
         
         if not r_enabled or r_handler != handler_name:
             continue
             
-        r_script = rule.get('script_file') if is_dict else getattr(rule, 'script_file', None)
+        r_script = rule.get('script_file') if is_dict else rule.script_file
         if not r_script or r_script == 'NONE':
             continue
             
-        r_filter = rule.get('file_filter', "") if is_dict else getattr(rule, 'file_filter', "")
-        r_exclude = rule.get('file_exclude', "") if is_dict else getattr(rule, 'file_exclude', "")
-        r_scope_in = rule.get('dir_scope_include', "") if is_dict else getattr(rule, 'dir_scope_include', "")
-        r_scope_ex = rule.get('dir_scope_exclude', "") if is_dict else getattr(rule, 'dir_scope_exclude', "")
+        r_filter = rule.get('file_filter', "") if is_dict else rule.file_filter
+        r_exclude = rule.get('file_exclude', "") if is_dict else rule.file_exclude
+        r_scope_in = rule.get('dir_scope_include', "") if is_dict else rule.dir_scope_include
+        r_scope_ex = rule.get('dir_scope_exclude', "") if is_dict else rule.dir_scope_exclude
         
         # Check Scopes using pre-calculated paths
         if not check_rule_conditions(
@@ -345,8 +348,12 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
         if local_rule_id in disabled_local_ids:
             continue
 
-        r_cooldown = rule.get('cooldown_hours', 0.0) if is_dict else getattr(rule, 'cooldown_hours', 0.0)
-        if r_cooldown > 0.0:
+        r_once_per_session = rule.get('once_per_session', False) if is_dict else rule.once_per_session
+        if r_once_per_session and local_rule_id in _session_history:
+            continue
+
+        r_cooldown = rule.get('cooldown_hours', 0.0) if is_dict else rule.cooldown_hours
+        if not r_once_per_session and r_cooldown > 0.0:
             if history is None: history = load_history()
             last_run = history.get(local_rule_id, 0.0)
             if (current_time - last_run) < (r_cooldown * 3600.0):
@@ -388,9 +395,13 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
                     print(f"Automaton Error [{handler_name}]: Failed to run {os.path.basename(sp)}")
                     traceback.print_exc()
                     
-        if ran_at_least_one and r_cooldown > 0.0:
-            history[local_rule_id] = current_time
-            schedule_history_save()
+        if ran_at_least_one:
+            if r_once_per_session:
+                _session_history.add(local_rule_id)
+            if r_cooldown > 0.0:
+                if history is None: history = load_history()
+                history[local_rule_id] = current_time
+                schedule_history_save()
 
 def run_automated_scripts(handler_name, addon_id="automaton", *args, **kwargs):
     addon_prefs = bpy.context.preferences.addons.get(addon_id)

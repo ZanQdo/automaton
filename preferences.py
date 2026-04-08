@@ -116,16 +116,18 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         handler_row = info_row.row(align=True)
         handler_row.alignment = 'RIGHT'
         
-        if getattr(item, 'cooldown_hours', 0.0) > 0.0:
+        if item.once_per_session:
+            handler_row.operator("automaton.cooldown_icon", text="", icon='TEMP', emboss=False).message = "Runs only once until Blender is restarted"
+        elif item.cooldown_hours > 0.0:
             cd = item.cooldown_hours
             hr_str = "hour" if cd == 1.0 else "hours"
             handler_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
             
         filters_msg = []
-        if getattr(item, 'dir_scope_include', ""): filters_msg.append(f"Scope IN: {item.dir_scope_include}")
-        if getattr(item, 'dir_scope_exclude', ""): filters_msg.append(f"Scope EX: {item.dir_scope_exclude}")
-        if getattr(item, 'file_filter', ""): filters_msg.append(f"File IN: {item.file_filter}")
-        if getattr(item, 'file_exclude', ""): filters_msg.append(f"File EX: {item.file_exclude}")
+        if item.dir_scope_include: filters_msg.append(f"Scope IN: {item.dir_scope_include}")
+        if item.dir_scope_exclude: filters_msg.append(f"Scope EX: {item.dir_scope_exclude}")
+        if item.file_filter: filters_msg.append(f"File IN: {item.file_filter}")
+        if item.file_exclude: filters_msg.append(f"File EX: {item.file_exclude}")
             
         if filters_msg:
             handler_row.operator("automaton.filter_icon", text="", icon='FILTER', emboss=False).message = " | ".join(filters_msg)
@@ -166,7 +168,10 @@ def draw_rule_details(layout, rule, project_idx):
         
     draw_row("script_file", "Target", 'FILE_SCRIPT')
     draw_row("handler_type", "Trigger", 'PLAY')
-    draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
+    draw_row("once_per_session", "Once Per Session", 'TEMP')
+    
+    if not rule.once_per_session:
+        draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     
     col.separator()
     draw_row("dir_scope_include", "Scope (Include)", 'FOLDER_REDIRECT', is_relative_path=True, show_clear=True)

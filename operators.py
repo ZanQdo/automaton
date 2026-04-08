@@ -147,6 +147,7 @@ class AUTOMATON_OT_duplicate_rule(bpy.types.Operator):
             new_rule.file_filter = source_rule.file_filter
             new_rule.file_exclude = source_rule.file_exclude
             new_rule.cooldown_hours = source_rule.cooldown_hours
+            new_rule.once_per_session = source_rule.once_per_session
             new_rule.enabled = source_rule.enabled
             
             project.active_rule_index = len(project.rules) - 1

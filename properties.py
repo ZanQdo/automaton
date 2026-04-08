@@ -206,6 +206,12 @@ class AutomatonRule(bpy.types.PropertyGroup):
         min=0.0,
         update=trigger_save
     )
+    once_per_session: bpy.props.BoolProperty(
+        name="Once Per Session",
+        description="Runs only once until Blender is restarted",
+        default=False,
+        update=trigger_save
+    )
     enabled: bpy.props.BoolProperty(
         name="Enabled",
         default=True,
