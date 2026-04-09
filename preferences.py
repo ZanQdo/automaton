@@ -118,7 +118,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         
         if item.once_per_session:
             handler_row.operator("automaton.cooldown_icon", text="", icon='TEMP', emboss=False).message = "Runs only once until Blender is restarted"
-        elif item.cooldown_hours > 0.0:
+        if item.cooldown_hours > 0.0:
             cd = item.cooldown_hours
             hr_str = "hour" if cd == 1.0 else "hours"
             handler_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
@@ -169,9 +169,7 @@ def draw_rule_details(layout, rule, project_idx):
     draw_row("script_file", "Target", 'FILE_SCRIPT')
     draw_row("handler_type", "Trigger", 'PLAY')
     draw_row("once_per_session", "Once Per Session", 'TEMP')
-    
-    if not rule.once_per_session:
-        draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
+    draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     
     col.separator()
     draw_row("dir_scope_include", "Scope (Include)", 'FOLDER_REDIRECT', is_relative_path=True, show_clear=True)

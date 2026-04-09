@@ -353,7 +353,7 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
             continue
 
         r_cooldown = rule.get('cooldown_hours', 0.0) if is_dict else rule.cooldown_hours
-        if not r_once_per_session and r_cooldown > 0.0:
+        if r_cooldown > 0.0:
             if history is None: history = load_history()
             last_run = history.get(local_rule_id, 0.0)
             if (current_time - last_run) < (r_cooldown * 3600.0):
