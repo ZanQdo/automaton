@@ -117,7 +117,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         handler_row.alignment = 'RIGHT'
         
         if item.once_per_session:
-            handler_row.operator("automaton.cooldown_icon", text="", icon='TEMP', emboss=False).message = "Runs only once until Blender is restarted"
+            handler_row.operator("automaton.session_icon", text="", icon='TEMP', emboss=False).message = "Runs only once until Blender is restarted"
         if item.cooldown_hours > 0.0:
             cd = item.cooldown_hours
             hr_str = "hour" if cd == 1.0 else "hours"

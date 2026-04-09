@@ -408,6 +408,23 @@ class AUTOMATON_OT_cooldown_icon(bpy.types.Operator):
     def execute(self, context):
         return {'FINISHED'}
 
+class AUTOMATON_OT_session_icon(bpy.types.Operator):
+    bl_idname = "automaton.session_icon"
+    bl_label = "Once Per Session"
+    bl_description = "Once per session tooltip"
+    bl_options = {'INTERNAL'}
+    
+    message: bpy.props.StringProperty()
+    
+    @classmethod
+    def description(cls, context, properties):
+        if properties and properties.message:
+            return properties.message
+        return "Once Per Session Info"
+        
+    def execute(self, context):
+        return {'FINISHED'}
+
 class AUTOMATON_OT_filter_icon(bpy.types.Operator):
     bl_idname = "automaton.filter_icon"
     bl_label = "Filters"
@@ -544,6 +561,7 @@ classes = (
     AUTOMATON_OT_pick_path,
     AUTOMATON_OT_pick_rule_path,
     AUTOMATON_OT_cooldown_icon,
+    AUTOMATON_OT_session_icon,
     AUTOMATON_OT_filter_icon,
     AUTOMATON_OT_folder_tooltip,
     AUTOMATON_OT_script_tooltip,
