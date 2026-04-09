@@ -85,7 +85,10 @@ class AUTOMATON_PT_panel_base:
                     info_row = rule_row.row(align=True)
                     info_row.enabled = not is_disabled
                     
-                    # Optional Icons (Cooldown)
+                    # Optional Icons (Session & Cooldown)
+                    if getattr(r, 'once_per_session', False):
+                        info_row.operator("automaton.session_icon", text="", icon='TEMP', emboss=False).message = "Runs only once until Blender is restarted"
+                        
                     if getattr(r, 'cooldown_hours', 0.0) > 0.0:
                         cd = getattr(r, 'cooldown_hours', 0.0)
                         info_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g}h"
