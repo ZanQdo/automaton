@@ -50,6 +50,7 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
                 else:
                     self.report({'ERROR'}, f"Failed to compile script: {os.path.basename(sp)}")
             except Exception as e:
+                # Generic Exception kept exclusively here as arbitrary user-defined code is being executed via exec()
                 self.report({'ERROR'}, f"Failed to run {os.path.basename(sp)}: {e}")
                 print(f"Error running {sp}: {e}")
                 
@@ -81,7 +82,7 @@ class AUTOMATON_OT_add_project(bpy.types.Operator):
                         if abs_existing == abs_kitsu:
                             kitsu_already_used = True
                             break
-            except Exception:
+            except (AttributeError, ValueError, OSError):
                 pass
         
         project = prefs.projects.add()

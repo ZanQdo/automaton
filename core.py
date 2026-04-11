@@ -70,7 +70,7 @@ def get_cached_items(scripts_dir):
                         files.append(filename)
                     else:
                         files.append(os.path.join(rel_root, filename).replace('\\', '/'))
-    except Exception:
+    except (PermissionError, OSError):
         pass
         
     items = (files, dirs)
@@ -199,7 +199,7 @@ def save_config(context, project):
     try:
         with open(config_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=4)
-    except Exception as e:
+    except (OSError, TypeError, ValueError) as e:
         print(f"Automaton: Error saving config: {e}")
 
 def load_config(context, project):
@@ -226,7 +226,7 @@ def load_config(context, project):
                 rule.cooldown_hours = item.get("cooldown_hours", 0.0)
                 rule.once_per_session = item.get("once_per_session", False)
                 rule.enabled = item.get("enabled", True)
-        except Exception as e:
+        except (OSError, ValueError, KeyError, TypeError) as e:
             print(f"Automaton: Error loading config: {e}")
             
     _is_loading_config = False
@@ -269,7 +269,7 @@ def _timer_save_history():
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(_history_cache, f)
             _history_dirty = False
-        except Exception as e:
+        except (OSError, TypeError, ValueError) as e:
             print(f"Automaton Error: Failed to save history: {e}")
     return 5.0 # Check every 5 seconds
 
@@ -294,7 +294,7 @@ def get_compiled_script(filepath):
             code_obj = compile(f.read(), filepath, 'exec')
             _script_cache[filepath] = (mtime, code_obj)
             return code_obj
-    except Exception as e:
+    except (OSError, SyntaxError, ValueError) as e:
         print(f"Automaton Compile Error ({filepath}): {e}")
         return None
 
@@ -392,6 +392,7 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
                     exec(code_obj, script_globals)
                     ran_at_least_one = True
                 except Exception as e:
+                    # Generic Exception kept exclusively here as arbitrary user-defined code is being executed via exec()
                     print(f"Automaton Error [{handler_name}]: Failed to run {os.path.basename(sp)}")
                     traceback.print_exc()
                     

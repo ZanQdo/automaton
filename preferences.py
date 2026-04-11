@@ -14,17 +14,17 @@ def defer_panel_update():
     from . import panels
     
     try: bpy.utils.unregister_class(panels.AUTOMATON_PT_view3d_panel)
-    except: pass
+    except (RuntimeError, ValueError): pass
     try: bpy.utils.unregister_class(panels.AUTOMATON_PT_vse_panel)
-    except: pass
+    except (RuntimeError, ValueError): pass
     
     panels.AUTOMATON_PT_view3d_panel.bl_category = prefs.panel_tab_name
     panels.AUTOMATON_PT_vse_panel.bl_category = prefs.panel_tab_name
     
     try: bpy.utils.register_class(panels.AUTOMATON_PT_view3d_panel)
-    except: pass
+    except (RuntimeError, ValueError): pass
     try: bpy.utils.register_class(panels.AUTOMATON_PT_vse_panel)
-    except: pass
+    except (RuntimeError, ValueError): pass
     
     return None
 
@@ -80,7 +80,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
                                 tooltip_msg = "Targeted Scripts:\n• " + "\n• ".join(target_files)
                         else:
                             tooltip_msg = "No scripts found in this directory."
-                except Exception:
+                except (OSError, ValueError):
                     tooltip_msg = "Could not read directory contents."
                     
             else:
@@ -110,7 +110,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         
         try:
             handler_label = item.bl_rna.properties['handler_type'].enum_items[item.handler_type].name
-        except:
+        except (AttributeError, TypeError, ValueError, KeyError):
             handler_label = item.handler_type
             
         handler_row = info_row.row(align=True)

@@ -47,7 +47,7 @@ def auto_detect_scripts_path(self, context):
                     abs_current = os.path.normcase(os.path.abspath(bpy.path.abspath(self.project_root)))
                     abs_kitsu = os.path.normcase(os.path.abspath(bpy.path.abspath(kitsu_root)))
                     is_kitsu = (abs_current == abs_kitsu)
-                except Exception:
+                except (AttributeError, ValueError, OSError):
                     pass
                 
         if is_kitsu:
@@ -104,7 +104,7 @@ def get_available_scripts(self, context):
                             name = os.path.splitext(os.path.basename(f))[0]
                             items.append((f, f"{d} - {name}", "Run this script", 'FILE_SCRIPT', idx))
                             idx += 1
-    except Exception:
+    except (AttributeError, TypeError, ValueError, OSError):
         pass
         
     return items
