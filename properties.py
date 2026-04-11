@@ -85,7 +85,8 @@ def get_available_scripts(self, context):
                 
                 # Insert a visual separator line between groups
                 if i > 0:
-                    items.append(("", "", "", 'NONE', idx))
+                    # Identifiers MUST be unique.
+                    items.append((f"__SEP_{idx}__", "", "", 'NONE', idx))
                     idx += 1
                 
                 if d == '.':
