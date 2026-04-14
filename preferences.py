@@ -116,6 +116,8 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
         handler_row = info_row.row(align=True)
         handler_row.alignment = 'RIGHT'
         
+        if item.blender_versions:
+            handler_row.operator("automaton.filter_icon", text="", icon='BLENDER', emboss=False).message = f"Blender Versions: {item.blender_versions}"
         if item.once_per_session:
             handler_row.operator("automaton.session_icon", text="", icon='TEMP', emboss=False).message = "Runs only once until Blender is restarted"
         if item.cooldown_hours > 0.0:
@@ -124,7 +126,6 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
             handler_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
             
         filters_msg = []
-        if item.blender_versions: filters_msg.append(f"Blender: {item.blender_versions}")
         if item.dir_scope_include: filters_msg.append(f"Scope IN: {item.dir_scope_include}")
         if item.dir_scope_exclude: filters_msg.append(f"Scope EX: {item.dir_scope_exclude}")
         if item.file_filter: filters_msg.append(f"File IN: {item.file_filter}")
@@ -146,7 +147,7 @@ def draw_rule_details(layout, rule, project_idx):
         
     col = box.column()
     
-    def draw_row(prop_name, label_text, icon_name, is_relative_path=False, show_clear=False):
+    def draw_row(prop_name, label_text, icon_name, is_relative_path=False, show_clear=False, show_assign_version=False):
         split = col.split(factor=0.35)
         left = split.row()
         left.alignment = 'RIGHT'
@@ -155,6 +156,10 @@ def draw_rule_details(layout, rule, project_idx):
         right = split.row(align=True)
         right.label(icon=icon_name)
         right.prop(rule, prop_name, text="")
+        
+        if show_assign_version:
+            assign_op = right.operator("automaton.assign_current_version", icon='ADD', text="")
+            assign_op.project_index = project_idx
         
         if is_relative_path:
             op = right.operator("automaton.pick_rule_path", icon='FILE_FOLDER', text="")
@@ -169,7 +174,7 @@ def draw_rule_details(layout, rule, project_idx):
         
     draw_row("script_file", "Target", 'FILE_SCRIPT')
     draw_row("handler_type", "Trigger", 'PLAY')
-    draw_row("blender_versions", "Blender Versions", 'BLENDER', show_clear=True)
+    draw_row("blender_versions", "Blender Versions", 'BLENDER', show_clear=True, show_assign_version=True)
     draw_row("once_per_session", "Once Per Session", 'TEMP')
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     

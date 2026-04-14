@@ -225,6 +225,30 @@ class AUTOMATON_OT_clear_string(bpy.types.Operator):
                 project.scripts_rel_path = ""
         return {'FINISHED'}
 
+class AUTOMATON_OT_assign_current_version(bpy.types.Operator):
+    bl_idname = "automaton.assign_current_version"
+    bl_label = "Add Current Version"
+    bl_description = "Add the current Blender version to the target list"
+    
+    project_index: bpy.props.IntProperty()
+    
+    def execute(self, context):
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return {'CANCELLED'}
+        prefs = addon.preferences
+        project = prefs.projects[self.project_index]
+        
+        if 0 <= project.active_rule_index < len(project.rules):
+            rule = project.rules[project.active_rule_index]
+            v = f"{bpy.app.version[0]}.{bpy.app.version[1]}"
+            
+            current_versions = [x.strip() for x in rule.blender_versions.split(',') if x.strip()]
+            if v not in current_versions:
+                current_versions.append(v)
+                rule.blender_versions = ", ".join(current_versions)
+                
+        return {'FINISHED'}
+
 class AUTOMATON_OT_toggle_local_rule(bpy.types.Operator):
     bl_idname = "automaton.toggle_local_rule"
     bl_label = "Toggle Local Rule"
@@ -559,6 +583,7 @@ classes = (
     AUTOMATON_OT_remove_rule,
     AUTOMATON_OT_move_rule,
     AUTOMATON_OT_clear_string,
+    AUTOMATON_OT_assign_current_version,
     AUTOMATON_OT_toggle_local_rule,
     AUTOMATON_OT_pick_absolute_path,
     AUTOMATON_OT_pick_path,
