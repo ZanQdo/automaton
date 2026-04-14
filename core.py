@@ -81,9 +81,23 @@ def get_cached_items(scripts_dir):
 #    Rule Validation / Path Matching Logic
 # ------------------------------------------------------------------------
 
-def check_rule_conditions(project, filepath, file_filter, file_exclude, scope_include, scope_exclude, precalc_paths=None):
+def check_rule_conditions(project, filepath, file_filter, file_exclude, scope_include, scope_exclude, blender_versions="", precalc_paths=None):
     """Evaluates if a given blend file matches the flat rule scoping criteria."""
     
+    # 0. Blender Version Check
+    if blender_versions:
+        current_version = bpy.app.version
+        current_v_full = f"{current_version[0]}.{current_version[1]}.{current_version[2]}"
+        
+        matched_version = False
+        for target in (v.strip() for v in blender_versions.split(',')):
+            if not target: continue
+            if current_v_full.startswith(target):
+                matched_version = True
+                break
+        if not matched_version:
+            return False
+
     # Unpack precalculated paths to save CPU cycles inside loops
     if precalc_paths:
         filename, filepath_norm, project_root_norm = precalc_paths
@@ -164,8 +178,8 @@ def check_rule_conditions(project, filepath, file_filter, file_exclude, scope_in
 def get_rule_id(rule):
     """Generates a unique ID for a rule to track local overrides."""
     if isinstance(rule, dict):
-        return f"{rule.get('script_file')}:{rule.get('handler_type')}:{rule.get('file_filter', '')}:{rule.get('file_exclude', '')}:{rule.get('dir_scope_include', '')}:{rule.get('dir_scope_exclude', '')}"
-    return f"{rule.script_file}:{rule.handler_type}:{rule.file_filter}:{rule.file_exclude}:{rule.dir_scope_include}:{rule.dir_scope_exclude}"
+        return f"{rule.get('script_file')}:{rule.get('handler_type')}:{rule.get('file_filter', '')}:{rule.get('file_exclude', '')}:{rule.get('dir_scope_include', '')}:{rule.get('dir_scope_exclude', '')}:{rule.get('blender_versions', '')}"
+    return f"{rule.script_file}:{rule.handler_type}:{rule.file_filter}:{rule.file_exclude}:{rule.dir_scope_include}:{rule.dir_scope_exclude}:{rule.blender_versions}"
 
 # ------------------------------------------------------------------------
 #    JSON Configuration Handlers
@@ -187,6 +201,7 @@ def save_config(context, project):
         data["rules"].append({
             "script_file": rule.script_file,
             "handler_type": rule.handler_type,
+            "blender_versions": rule.blender_versions,
             "file_filter": rule.file_filter,
             "file_exclude": rule.file_exclude,
             "dir_scope_include": rule.dir_scope_include,
@@ -221,7 +236,7 @@ def load_config(context, project):
             
             for item in rules_data:
                 rule = project.rules.add()
-                for key in ["script_file", "handler_type", "file_filter", "file_exclude", "dir_scope_include", "dir_scope_exclude"]:
+                for key in ["script_file", "handler_type", "blender_versions", "file_filter", "file_exclude", "dir_scope_include", "dir_scope_exclude"]:
                     setattr(rule, key, item.get(key, getattr(rule, key)))
                 rule.cooldown_hours = item.get("cooldown_hours", 0.0)
                 rule.once_per_session = item.get("once_per_session", False)
@@ -333,6 +348,7 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
         if not r_script or r_script == 'NONE':
             continue
             
+        r_versions = rule.get('blender_versions', "") if is_dict else rule.blender_versions
         r_filter = rule.get('file_filter', "") if is_dict else rule.file_filter
         r_exclude = rule.get('file_exclude', "") if is_dict else rule.file_exclude
         r_scope_in = rule.get('dir_scope_include', "") if is_dict else rule.dir_scope_include
@@ -340,7 +356,7 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
         
         # Check Scopes using pre-calculated paths
         if not check_rule_conditions(
-            project, current_file, r_filter, r_exclude, r_scope_in, r_scope_ex, precalc_paths
+            project, current_file, r_filter, r_exclude, r_scope_in, r_scope_ex, r_versions, precalc_paths
         ):
             continue
         

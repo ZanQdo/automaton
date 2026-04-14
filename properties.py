@@ -176,6 +176,12 @@ class AutomatonRule(bpy.types.PropertyGroup):
         default='none',
         update=trigger_save
     )
+    blender_versions: bpy.props.StringProperty(
+        name="Blender Versions",
+        description="Comma-separated list of Blender versions to target (e.g., '4.2, 4.3'). Leave empty to run on all versions",
+        default="",
+        update=trigger_save
+    )
     dir_scope_include: bpy.props.StringProperty(
         name="Directory Scope (Include)",
         description=f"Only run if the blend file exists inside these directories.\n\n{SCOPE_HELP_STRING}",

@@ -152,7 +152,7 @@ class AUTOMATON_PT_panel_base:
                 
             active_rules = []
             for rule in project.rules:
-                if core.check_rule_conditions(project, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude, precalc_paths):
+                if core.check_rule_conditions(project, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude, rule.blender_versions, precalc_paths):
                     active_rules.append(rule)
                     
             if active_rules:

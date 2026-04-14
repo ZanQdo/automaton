@@ -143,6 +143,7 @@ class AUTOMATON_OT_duplicate_rule(bpy.types.Operator):
             # Copy properties
             new_rule.script_file = source_rule.script_file
             new_rule.handler_type = source_rule.handler_type
+            new_rule.blender_versions = source_rule.blender_versions
             new_rule.dir_scope_include = source_rule.dir_scope_include
             new_rule.dir_scope_exclude = source_rule.dir_scope_exclude
             new_rule.file_filter = source_rule.file_filter
@@ -529,7 +530,8 @@ class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
                             if core.check_rule_conditions(
                                 project, filepath, 
                                 rule.file_filter, rule.file_exclude, 
-                                rule.dir_scope_include, rule.dir_scope_exclude
+                                rule.dir_scope_include, rule.dir_scope_exclude,
+                                rule.blender_versions
                             ):
                                 matched_files.append(filepath)
             except (PermissionError, OSError):

@@ -124,6 +124,7 @@ class AUTOMATON_UL_rules(bpy.types.UIList):
             handler_row.operator("automaton.cooldown_icon", text="", icon='TIME', emboss=False).message = f"Every {cd:g} {hr_str}"
             
         filters_msg = []
+        if item.blender_versions: filters_msg.append(f"Blender: {item.blender_versions}")
         if item.dir_scope_include: filters_msg.append(f"Scope IN: {item.dir_scope_include}")
         if item.dir_scope_exclude: filters_msg.append(f"Scope EX: {item.dir_scope_exclude}")
         if item.file_filter: filters_msg.append(f"File IN: {item.file_filter}")
@@ -168,6 +169,7 @@ def draw_rule_details(layout, rule, project_idx):
         
     draw_row("script_file", "Target", 'FILE_SCRIPT')
     draw_row("handler_type", "Trigger", 'PLAY')
+    draw_row("blender_versions", "Blender Versions", 'BLENDER', show_clear=True)
     draw_row("once_per_session", "Once Per Session", 'TEMP')
     draw_row("cooldown_hours", "Cooldown (Hours)", 'TIME')
     
