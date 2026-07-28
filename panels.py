@@ -11,6 +11,49 @@ class AUTOMATON_PT_panel_base:
     bl_region_type = 'UI'
     bl_category = 'Automaton'
 
+    def draw_target_tree(self, layout, scripts_dir, target, py_files, py_dirs):
+        """Recursively draws the folder and file tree for manual execution in the N-panel."""
+        def draw_node(parent_path, depth):
+            direct_dirs = []
+            for d in py_dirs:
+                if d == '.': continue
+                if parent_path == '':
+                    if '/' not in d:
+                        direct_dirs.append(d)
+                else:
+                    if d.startswith(parent_path) and '/' not in d[len(parent_path):]:
+                        direct_dirs.append(d)
+            
+            direct_files = []
+            for f in py_files:
+                if parent_path == '':
+                    if '/' not in f:
+                        direct_files.append(f)
+                else:
+                    if f.startswith(parent_path) and '/' not in f[len(parent_path):]:
+                        direct_files.append(f)
+                        
+            for d in sorted(direct_dirs):
+                child_row = layout.row(align=True)
+                child_row.separator(factor=depth * 2.0)
+                name = os.path.basename(d)
+                op = child_row.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
+                op.filepath = os.path.normpath(os.path.join(scripts_dir, d))
+                
+                # Recurse deeper into this subfolder
+                draw_node(d + '/', depth + 1)
+                
+            for f in sorted(direct_files):
+                child_row = layout.row(align=True)
+                child_row.separator(factor=depth * 2.0)
+                name = os.path.splitext(os.path.basename(f))[0]
+                op = child_row.operator("automaton.run_script", text=name, icon='PLAY')
+                op.filepath = os.path.normpath(os.path.join(scripts_dir, f))
+
+        parent_path = "" if target == './' else target
+        draw_node(parent_path, depth=1)
+
+
     def draw_scripts_box(self, layout, context, scripts_dir, active_rules, title):
         # Uses a throttled cached directory read instead of blocking disk I/O
         try:
@@ -95,23 +138,10 @@ class AUTOMATON_PT_panel_base:
                         
                     info_row.label(text=rule_trigger_name)
                     
-            # List individual scripts underneath the directory target for manual execution
+            # List individual scripts and subdirectories underneath the directory target recursively
             if target.endswith('/'):
-                if target == './':
-                    child_scripts = [f for f in py_files if '/' not in f]
-                else:
-                    child_scripts = [f for f in py_files if f.startswith(target) and '/' not in f[len(target):]]
-                
-                if child_scripts:
-                    script_col.separator(factor=0.2)
-                    for child in sorted(child_scripts):
-                        child_path = os.path.normpath(os.path.join(scripts_dir, child))
-                        child_name = os.path.splitext(os.path.basename(child))[0]
-                        
-                        child_row = script_col.row(align=True)
-                        child_row.separator(factor=2.0)
-                        op = child_row.operator("automaton.run_script", text=child_name, icon='PLAY')
-                        op.filepath = child_path
+                script_col.separator(factor=0.2)
+                self.draw_target_tree(script_col, scripts_dir, target, py_files, py_dirs)
                         
             col.separator(factor=0.5)
             
