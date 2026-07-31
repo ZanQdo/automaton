@@ -12,8 +12,8 @@ class AUTOMATON_PT_panel_base:
     bl_category = 'Automaton'
 
     def draw_target_tree(self, layout, scripts_dir, target, py_files, py_dirs):
-        """Recursively draws the folder and file tree with Outliner-style indentation."""
-        def draw_node(parent_layout, parent_path):
+        """Recursively draws the folder and file tree with clear indentation."""
+        def draw_node(parent_layout, parent_path, depth):
             direct_dirs = []
             for d in py_dirs:
                 if d == '.': continue
@@ -35,41 +35,33 @@ class AUTOMATON_PT_panel_base:
                         
             for d in sorted(direct_dirs):
                 name = os.path.basename(d)
+                
                 row = parent_layout.row(align=True)
+                # Apply indentation based on depth
+                if depth > 0:
+                    row.separator(factor=depth * 1.5)
                 
-                # Add a slight visual margin on the left for indentation
-                split = row.split(factor=0.05)
-                split.separator()
-                
-                # Container for this folder and its children
-                folder_col = split.column(align=True)
-                
-                # Draw the folder button
-                op_row = folder_col.row(align=True)
-                op = op_row.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
+                op = row.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, d))
                 
-                # Recurse into this folder (creates further indentation naturally via the split)
-                draw_node(folder_col, d + '/')
+                # Recurse with increased depth
+                draw_node(parent_layout, d + '/', depth + 1)
                 
             for f in sorted(direct_files):
                 name = os.path.splitext(os.path.basename(f))[0]
+                
                 row = parent_layout.row(align=True)
+                # Apply indentation based on depth
+                if depth > 0:
+                    row.separator(factor=depth * 1.5)
                 
-                # Match the indentation structure
-                split = row.split(factor=0.05)
-                split.separator()
-                
-                file_col = split.column(align=True)
-                op_row = file_col.row(align=True)
-                
-                op = op_row.operator("automaton.run_script", text=name, icon='PLAY')
+                op = row.operator("automaton.run_script", text=name, icon='PLAY')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, f))
 
         parent_path = "" if target == './' else target
         
-        # Start the tree
-        draw_node(layout, parent_path)
+        # Start tree with depth 1
+        draw_node(layout, parent_path, depth=1)
 
 
     def draw_scripts_box(self, layout, context, scripts_dir, active_rules, title):
