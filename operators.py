@@ -20,9 +20,16 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
         scripts_to_run = []
         if os.path.isdir(self.filepath):
             try:
-                for f in sorted(os.listdir(self.filepath)):
-                    if f.endswith('.py'):
-                        scripts_to_run.append(os.path.join(self.filepath, f))
+                # Recursive search for all python files in this directory and subdirectories
+                for root, dirnames, filenames in os.walk(self.filepath):
+                    # Ignore hidden directories and __pycache__
+                    dirnames[:] = [d for d in dirnames if not d.startswith('.') and d != '__pycache__']
+                    for f in filenames:
+                        if f.endswith('.py'):
+                            scripts_to_run.append(os.path.join(root, f))
+                
+                # Sort to guarantee deterministic execution order across multiple folders
+                scripts_to_run.sort()
             except OSError:
                 pass
         elif os.path.isfile(self.filepath):

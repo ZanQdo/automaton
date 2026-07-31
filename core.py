@@ -380,10 +380,15 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
         scripts_to_run = []
         if os.path.isdir(filepath):
             try:
-                # Flat execution: only immediate .py files in the selected directory
-                for f in sorted(os.listdir(filepath)):
-                    if f.endswith('.py'):
-                        scripts_to_run.append(os.path.join(filepath, f))
+                # Recursive execution: all .py files in the selected directory and subdirectories
+                for root, dirnames, filenames in os.walk(filepath):
+                    dirnames[:] = [d for d in dirnames if not d.startswith('.') and d != '__pycache__']
+                    for f in filenames:
+                        if f.endswith('.py'):
+                            scripts_to_run.append(os.path.join(root, f))
+                
+                # Sort to guarantee deterministic execution order across multiple folders
+                scripts_to_run.sort()
             except OSError:
                 continue
         elif os.path.isfile(filepath):
