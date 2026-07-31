@@ -13,7 +13,7 @@ class AUTOMATON_PT_panel_base:
 
     def draw_target_tree(self, layout, scripts_dir, target, py_files, py_dirs):
         """Recursively draws the folder and file tree for manual execution in the N-panel."""
-        def draw_node(parent_path, depth):
+        def draw_node(parent_layout, parent_path, depth):
             direct_dirs = []
             for d in py_dirs:
                 if d == '.': continue
@@ -34,24 +34,27 @@ class AUTOMATON_PT_panel_base:
                         direct_files.append(f)
                         
             for d in sorted(direct_dirs):
-                child_row = layout.row(align=True)
-                child_row.separator(factor=depth * 2.0)
+                # Use a box for visual grouping
+                box = parent_layout.box()
+                
+                # Make the folder button
                 name = os.path.basename(d)
-                op = child_row.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
+                op = box.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, d))
                 
-                # Recurse deeper into this subfolder
-                draw_node(d + '/', depth + 1)
+                # Recurse into the box
+                draw_node(box, d + '/', depth + 1)
                 
             for f in sorted(direct_files):
-                child_row = layout.row(align=True)
-                child_row.separator(factor=depth * 2.0)
+                # The script buttons share the parent layout (the box of their folder)
                 name = os.path.splitext(os.path.basename(f))[0]
-                op = child_row.operator("automaton.run_script", text=name, icon='PLAY')
+                op = parent_layout.operator("automaton.run_script", text=name, icon='PLAY')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, f))
 
         parent_path = "" if target == './' else target
-        draw_node(parent_path, depth=1)
+        
+        # Start the tree inside the provided layout
+        draw_node(layout, parent_path, depth=1)
 
 
     def draw_scripts_box(self, layout, context, scripts_dir, active_rules, title):
@@ -140,8 +143,9 @@ class AUTOMATON_PT_panel_base:
                     
             # List individual scripts and subdirectories underneath the directory target recursively
             if target.endswith('/'):
-                script_col.separator(factor=0.2)
-                self.draw_target_tree(script_col, scripts_dir, target, py_files, py_dirs)
+                # Pass a box as the root layout for the tree
+                tree_box = script_col.box()
+                self.draw_target_tree(tree_box, scripts_dir, target, py_files, py_dirs)
                         
             col.separator(factor=0.5)
             
