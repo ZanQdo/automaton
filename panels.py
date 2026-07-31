@@ -12,8 +12,8 @@ class AUTOMATON_PT_panel_base:
     bl_category = 'Automaton'
 
     def draw_target_tree(self, layout, scripts_dir, target, py_files, py_dirs):
-        """Recursively draws the folder and file tree for manual execution in the N-panel."""
-        def draw_node(parent_layout, parent_path, depth):
+        """Recursively draws the folder and file tree with Outliner-style indentation."""
+        def draw_node(parent_layout, parent_path):
             direct_dirs = []
             for d in py_dirs:
                 if d == '.': continue
@@ -34,27 +34,42 @@ class AUTOMATON_PT_panel_base:
                         direct_files.append(f)
                         
             for d in sorted(direct_dirs):
-                # Use a box for visual grouping
-                box = parent_layout.box()
-                
-                # Make the folder button
                 name = os.path.basename(d)
-                op = box.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
+                row = parent_layout.row(align=True)
+                
+                # Add a slight visual margin on the left for indentation
+                split = row.split(factor=0.05)
+                split.separator()
+                
+                # Container for this folder and its children
+                folder_col = split.column(align=True)
+                
+                # Draw the folder button
+                op_row = folder_col.row(align=True)
+                op = op_row.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, d))
                 
-                # Recurse into the box
-                draw_node(box, d + '/', depth + 1)
+                # Recurse into this folder (creates further indentation naturally via the split)
+                draw_node(folder_col, d + '/')
                 
             for f in sorted(direct_files):
-                # The script buttons share the parent layout (the box of their folder)
                 name = os.path.splitext(os.path.basename(f))[0]
-                op = parent_layout.operator("automaton.run_script", text=name, icon='PLAY')
+                row = parent_layout.row(align=True)
+                
+                # Match the indentation structure
+                split = row.split(factor=0.05)
+                split.separator()
+                
+                file_col = split.column(align=True)
+                op_row = file_col.row(align=True)
+                
+                op = op_row.operator("automaton.run_script", text=name, icon='PLAY')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, f))
 
         parent_path = "" if target == './' else target
         
-        # Start the tree inside the provided layout
-        draw_node(layout, parent_path, depth=1)
+        # Start the tree
+        draw_node(layout, parent_path)
 
 
     def draw_scripts_box(self, layout, context, scripts_dir, active_rules, title):
@@ -86,7 +101,9 @@ class AUTOMATON_PT_panel_base:
         disabled_local = [d.rule_id for d in scene.automaton_disabled_rules]
 
         for target in sorted(valid_scripts.keys()):
-            script_col = col.column(align=True)
+            # Encapsulate the entire target block in a box for root-level separation
+            root_box = col.box()
+            script_col = root_box.column(align=True)
             
             full_path = os.path.normpath(os.path.join(scripts_dir, target))
             
@@ -100,7 +117,7 @@ class AUTOMATON_PT_panel_base:
                 display_name = os.path.splitext(target)[0]
                 icon_type = 'PLAY'
             
-            # Big playable script button
+            # Big playable script button (Root)
             btn_row = script_col.row(align=True)
             btn_row.scale_y = 1.2
             op = btn_row.operator("automaton.run_script", text=display_name, icon=icon_type)
@@ -108,6 +125,8 @@ class AUTOMATON_PT_panel_base:
             
             rule_list = [r for r in valid_scripts[target] if getattr(r, 'enabled', True)]
             if rule_list:
+                # Add a small padding before the triggers
+                script_col.separator(factor=0.5)
                 for r in rule_list:
                     # Hide 'none' trigger rules from the N-panel list
                     if getattr(r, 'handler_type', '') == 'none':
@@ -122,7 +141,6 @@ class AUTOMATON_PT_panel_base:
                         rule_trigger_name = r.handler_type
                         
                     rule_row = script_col.row(align=True)
-                    rule_row.separator(factor=2.0)
                     
                     icon = 'CHECKBOX_DEHLT' if is_disabled else 'CHECKBOX_HLT'
                     toggle_op = rule_row.operator("automaton.toggle_local_rule", text="", icon=icon, emboss=False)
@@ -143,11 +161,8 @@ class AUTOMATON_PT_panel_base:
                     
             # List individual scripts and subdirectories underneath the directory target recursively
             if target.endswith('/'):
-                # Pass a box as the root layout for the tree
-                tree_box = script_col.box()
-                self.draw_target_tree(tree_box, scripts_dir, target, py_files, py_dirs)
-                        
-            col.separator(factor=0.5)
+                script_col.separator(factor=0.5)
+                self.draw_target_tree(script_col, scripts_dir, target, py_files, py_dirs)
             
         layout.separator()
         return True
