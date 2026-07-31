@@ -12,7 +12,7 @@ class AUTOMATON_PT_panel_base:
     bl_category = 'Automaton'
 
     def draw_target_tree(self, layout, scripts_dir, target, py_files, py_dirs):
-        """Recursively draws the folder and file tree with clear indentation."""
+        """Recursively draws the folder and file tree with a split layout (Label | Action)."""
         def draw_node(parent_layout, parent_path, depth):
             direct_dirs = []
             for d in py_dirs:
@@ -36,12 +36,19 @@ class AUTOMATON_PT_panel_base:
             for d in sorted(direct_dirs):
                 name = os.path.basename(d)
                 
-                row = parent_layout.row(align=True)
-                # Apply indentation based on depth
-                if depth > 0:
-                    row.separator(factor=depth * 1.5)
+                # Split the row (90% for label to prevent cutoff, 10% for the button)
+                split = parent_layout.split(factor=0.90)
                 
-                op = row.operator("automaton.run_script", text=name, icon='FILE_FOLDER')
+                # Left Side: Indentation and Label
+                left_row = split.row(align=True)
+                if depth > 0:
+                    left_row.separator(factor=depth * 1.5)
+                left_row.label(text=name, icon='FILE_FOLDER')
+                
+                # Right Side: Action Button anchored firmly to the right margin
+                right_row = split.row(align=True)
+                right_row.alignment = 'RIGHT'
+                op = right_row.operator("automaton.run_script", text="", icon='PLAY')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, d))
                 
                 # Recurse with increased depth
@@ -50,12 +57,18 @@ class AUTOMATON_PT_panel_base:
             for f in sorted(direct_files):
                 name = os.path.splitext(os.path.basename(f))[0]
                 
-                row = parent_layout.row(align=True)
-                # Apply indentation based on depth
-                if depth > 0:
-                    row.separator(factor=depth * 1.5)
+                split = parent_layout.split(factor=0.90)
                 
-                op = row.operator("automaton.run_script", text=name, icon='PLAY')
+                # Left Side: Indentation and Label
+                left_row = split.row(align=True)
+                if depth > 0:
+                    left_row.separator(factor=depth * 1.5)
+                left_row.label(text=name, icon='FILE_SCRIPT')
+                
+                # Right Side: Action Button anchored firmly to the right margin
+                right_row = split.row(align=True)
+                right_row.alignment = 'RIGHT'
+                op = right_row.operator("automaton.run_script", text="", icon='PLAY')
                 op.filepath = os.path.normpath(os.path.join(scripts_dir, f))
 
         parent_path = "" if target == './' else target
@@ -104,15 +117,23 @@ class AUTOMATON_PT_panel_base:
                     display_name = "All Scripts"
                 else:
                     display_name = target[:-1]
-                icon_type = 'FILE_FOLDER'
+                label_icon = 'FILE_FOLDER'
             else:
                 display_name = os.path.splitext(target)[0]
-                icon_type = 'PLAY'
+                label_icon = 'FILE_SCRIPT'
             
-            # Big playable script button (Root)
-            btn_row = script_col.row(align=True)
-            btn_row.scale_y = 1.2
-            op = btn_row.operator("automaton.run_script", text=display_name, icon=icon_type)
+            # Root Level Split Row
+            root_split = script_col.split(factor=0.90)
+            root_split.scale_y = 1.2  # Make the root target slightly taller
+            
+            # Left Side: Root Label
+            left_root = root_split.row(align=True)
+            left_root.label(text=display_name, icon=label_icon)
+            
+            # Right Side: Root Action Button anchored firmly to the right margin
+            right_root = root_split.row(align=True)
+            right_root.alignment = 'RIGHT'
+            op = right_root.operator("automaton.run_script", text="", icon='PLAY')
             op.filepath = full_path
             
             rule_list = [r for r in valid_scripts[target] if getattr(r, 'enabled', True)]
