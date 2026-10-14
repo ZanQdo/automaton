@@ -230,7 +230,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
 
     def draw_general_settings(self, layout):
         box = layout.box()
-        box.label(text="General Settings", icon='PREFERENCES')
         
         col = box.column()
         
@@ -249,9 +248,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         draw_setting_row("show_in_vse", "Show in Sequence Editor", 'SEQUENCE')
 
     def draw_project_config(self, layout):
-        proj_col = layout.column(align=True)
-        proj_col.label(text="Project Configuration:")
-        
         if not hasattr(bpy.data, "project") or not bpy.data.project:
             empty_box = layout.box()
             empty_box.alert = True
@@ -274,8 +270,6 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         header_row.label(text=f"Active Project: {project_name}", icon='WORKSPACE')
         
         col.separator()
-        
-        col.label(text="Environment Settings", icon='PREFERENCES')
         
         path_box = col.box()
         path_col = path_box.column(align=True)
