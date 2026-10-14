@@ -32,13 +32,6 @@ def trigger_load(self, context):
     if hasattr(self, "rules"):
         core.load_config(context, self)
 
-def auto_detect_scripts_path(self, context):
-    """Callback when config_root changes."""
-    if core._is_loading_config:
-        return
-        
-    trigger_load(self, context)
-
 def get_available_scripts(self, context):
     """Callback to populate the EnumProperty with scripts and directories from the resolved path."""
     # Tuples contain: (identifier, name, description, icon, unique_number)
@@ -221,7 +214,7 @@ class AutomatonConfig(bpy.types.PropertyGroup):
         name="Configuration Root Directory",
         description="Choose the main absolute root directory",
         default="",
-        update=auto_detect_scripts_path
+        update=trigger_load
     )
     scripts_rel_path: bpy.props.StringProperty(
         name="Scripts Sub-path",
