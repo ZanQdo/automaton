@@ -217,7 +217,8 @@ class AUTOMATON_PT_panel_base:
                     active_rules.append(rule)
                     
             if active_rules:
-                title = config.name if config.name else "Project Scripts"
+                project_name = getattr(bpy.data.project, "name", "")
+                title = f"{project_name} Scripts" if project_name else "Project Scripts"
                 if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
                     has_valid_scripts = True
                     

@@ -259,16 +259,28 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             return
             
         config = self.project_config
+        project = bpy.data.project
+        project_name = getattr(project, "name", "")
+        if not project_name:
+            project_name = "Unnamed Project"
         
         box = layout.box()
         col = box.column()
         
-        col.label(text="Active Project Environment", icon='FILE_FOLDER')
+        # Emphasize the Project Name with a dedicated header box
+        header_box = col.box()
+        header_row = header_box.row()
+        header_row.scale_y = 1.5
+        header_row.label(text=f"Active Project: {project_name}", icon='WORKSPACE')
+        
+        col.separator()
+        
+        col.label(text="Environment Settings", icon='PREFERENCES')
         
         path_box = col.box()
         path_col = path_box.column(align=True)
         
-        project_root = bpy.data.project.root_path
+        project_root = project.root_path
         
         resolved_label = path_col.row()
         resolved_label.active = False
