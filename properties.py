@@ -33,13 +33,10 @@ def trigger_load(self, context):
         core.load_config(context, self)
 
 def auto_detect_scripts_path(self, context):
-    """Callback when config_root changes. Sets scripts path."""
+    """Callback when config_root changes."""
     if core._is_loading_config:
         return
         
-    if self.config_root:
-        self.scripts_rel_path = "automaton"
-            
     trigger_load(self, context)
 
 def get_available_scripts(self, context):
@@ -229,7 +226,7 @@ class AutomatonConfig(bpy.types.PropertyGroup):
     scripts_rel_path: bpy.props.StringProperty(
         name="Scripts Sub-path",
         description="Relative path from config root to the scripts directory",
-        default="automaton",
+        default="",
         update=trigger_load
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
