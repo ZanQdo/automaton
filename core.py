@@ -26,8 +26,19 @@ def get_scripts_dir(config=None):
     if hasattr(bpy.data, "project") and bpy.data.project:
         root = bpy.data.project.root_path
         if root:
-            # Automaton scripts live inside the project's root scripts folder
-            return os.path.normpath(os.path.join(bpy.path.abspath(root), "scripts"))
+            if config is None:
+                prefs = bpy.context.preferences.addons.get(__package__)
+                if prefs and hasattr(prefs, 'preferences'):
+                    config = prefs.preferences.project_config
+            
+            rel_path = getattr(config, "scripts_path", "//scripts")
+            
+            if rel_path.startswith("//"):
+                rel_path = rel_path[2:]
+            elif rel_path.startswith(('/', '\\')):
+                rel_path = rel_path[1:]
+                
+            return os.path.normpath(os.path.join(bpy.path.abspath(root), rel_path))
     return ""
 
 def get_cached_items(scripts_dir):
@@ -199,7 +210,7 @@ def save_config(context, config):
     if not config_path: 
         return
         
-    data = {"name": config.name, "rules": []}
+    data = {"name": config.name, "scripts_path": getattr(config, "scripts_path", "//scripts"), "rules": []}
     for rule in config.rules:
         data["rules"].append({
             "script_file": rule.script_file,
@@ -232,8 +243,11 @@ def load_config(context, config):
             with open(config_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
                 
-            if isinstance(data, dict) and "name" in data:
-                config.name = data.get("name", "Project Configuration")
+            if isinstance(data, dict):
+                if "name" in data:
+                    config.name = data.get("name", "Project Configuration")
+                if "scripts_path" in data:
+                    config.scripts_path = data.get("scripts_path", "//scripts")
                 
             rules_data = data if isinstance(data, list) else data.get("rules", [])
             

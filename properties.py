@@ -207,6 +207,12 @@ class AutomatonConfig(bpy.types.PropertyGroup):
         default="Project Configuration",
         update=trigger_save
     )
+    scripts_path: bpy.props.StringProperty(
+        name="Scripts Directory",
+        description="Path to the scripts directory, relative to the project root",
+        default="//scripts",
+        update=trigger_save
+    )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
     active_rule_index: bpy.props.IntProperty()
 

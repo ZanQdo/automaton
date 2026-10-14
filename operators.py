@@ -178,6 +178,8 @@ class AUTOMATON_OT_clear_string(bpy.types.Operator):
             if 0 <= config.active_rule_index < len(config.rules):
                 rule = config.rules[config.active_rule_index]
                 setattr(rule, self.target, "")
+        else:
+            setattr(config, self.target, "")
         return {'FINISHED'}
 
 class AUTOMATON_OT_assign_current_version(bpy.types.Operator):
@@ -220,6 +222,67 @@ class AUTOMATON_OT_toggle_local_rule(bpy.types.Operator):
         else:
             new_item = scene.automaton_disabled_rules.add()
             new_item.rule_id = self.rule_id
+        return {'FINISHED'}
+
+class AUTOMATON_OT_pick_config_path(bpy.types.Operator):
+    bl_idname = "automaton.pick_config_path"
+    bl_label = "Pick Directory"
+    bl_description = "Select a directory path relative to the project root"
+    directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
+    prop_name: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    
+    def invoke(self, context, event):
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return {'CANCELLED'}
+        prefs = addon.preferences
+        
+        config = prefs.project_config
+        
+        if hasattr(bpy.data, "project") and bpy.data.project:
+            current_dir = bpy.path.abspath(bpy.data.project.root_path)
+        else:
+            current_dir = "//"
+        
+        # Try to start at the currently set path
+        current_val = getattr(config, self.prop_name, "")
+        if current_val:
+            rel = current_val[2:] if current_val.startswith('//') else current_val
+            combined = os.path.normpath(os.path.join(current_dir, rel))
+            if os.path.exists(combined):
+                current_dir = combined
+
+        if current_dir and not current_dir.endswith(os.sep):
+            current_dir += os.sep
+        self.directory = current_dir
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+        
+    def execute(self, context):
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return {'CANCELLED'}
+        prefs = addon.preferences
+        config = prefs.project_config
+        
+        result_path = self.directory
+        
+        if hasattr(bpy.data, "project") and bpy.data.project:
+            try:
+                abs_root = os.path.abspath(bpy.path.abspath(bpy.data.project.root_path))
+                abs_dir = os.path.abspath(bpy.path.abspath(self.directory))
+                rel = os.path.relpath(abs_dir, abs_root)
+                rel = rel.replace('\\', '/')
+                if rel == ".":
+                    rel = ""
+                
+                if rel:
+                    result_path = "//" + rel
+                else:
+                    result_path = "//"
+            except ValueError:
+                result_path = self.directory
+        
+        setattr(config, self.prop_name, result_path)
+            
         return {'FINISHED'}
 
 class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
@@ -452,6 +515,7 @@ classes = (
     AUTOMATON_OT_clear_string,
     AUTOMATON_OT_assign_current_version,
     AUTOMATON_OT_toggle_local_rule,
+    AUTOMATON_OT_pick_config_path,
     AUTOMATON_OT_pick_rule_path,
     AUTOMATON_OT_cooldown_icon,
     AUTOMATON_OT_session_icon,

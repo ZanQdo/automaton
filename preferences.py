@@ -274,6 +274,22 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         resolved_label.active = False
         resolved_label.alignment = 'RIGHT'
         resolved_label.label(text=f"Project Root: {project_root}")
+        
+        split = path_col.split(factor=0.35)
+        left = split.row()
+        left.alignment = 'RIGHT'
+        left.label(text="Scripts Folder")
+        
+        right = split.row(align=True)
+        right.label(icon='FILE_FOLDER')
+        right.prop(config, "scripts_path", text="")
+        
+        pick_op = right.operator("automaton.pick_config_path", icon='FILE_FOLDER', text="")
+        pick_op.prop_name = "scripts_path"
+        
+        clear_op = right.operator("automaton.clear_string", icon='X', text="")
+        clear_op.target = "scripts_path"
+        clear_op.is_rule_prop = False
             
         col.separator()
         
