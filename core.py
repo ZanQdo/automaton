@@ -143,7 +143,6 @@ def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_inc
         
         if p_norm.startswith('//'):
             if project_root_norm:
-                # Scoping // is now strictly tied to the Project Root
                 p_norm = project_root_norm + p_norm[2:]
             else:
                 p_norm = '*' + p_norm[1:]
