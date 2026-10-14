@@ -26,8 +26,8 @@ def get_scripts_dir(config=None):
     if hasattr(bpy.data, "project") and bpy.data.project:
         root = bpy.data.project.root_path
         if root:
-            # Automaton scripts live inside the project's data folder
-            return os.path.normpath(os.path.join(bpy.path.abspath(root), ".blender_project", "scripts"))
+            # Automaton scripts live inside the project's root scripts folder
+            return os.path.normpath(os.path.join(bpy.path.abspath(root), "scripts"))
     return ""
 
 def get_cached_items(scripts_dir):

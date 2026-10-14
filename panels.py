@@ -200,7 +200,7 @@ class AUTOMATON_PT_panel_base:
         has_valid_scripts = False
         
         config = prefs.project_config
-        scripts_dir = core.get_scripts_dir(config)
+        scripts_dir = core.get_scripts_dir()
         
         if scripts_dir and os.path.isdir(scripts_dir):
             project_root_norm = ""
