@@ -69,45 +69,18 @@ class AUTOMATON_OT_run_script(bpy.types.Operator):
                 
         return {'FINISHED'}
 
-class AUTOMATON_OT_add_config(bpy.types.Operator):
-    bl_idname = "automaton.add_config"
-    bl_label = "Add Configuration"
-    bl_description = "Create a new configuration"
-    def execute(self, context):
-        addon = context.preferences.addons.get(__package__)
-        if not addon: return {'CANCELLED'}
-        prefs = addon.preferences
-        
-        config = prefs.configs.add()
-        config.name = "New Configuration"
-            
-        return {'FINISHED'}
-
-class AUTOMATON_OT_remove_config(bpy.types.Operator):
-    bl_idname = "automaton.remove_config"
-    bl_label = "Remove Configuration"
-    bl_description = "Delete this configuration"
-    index: bpy.props.IntProperty()
-    def execute(self, context):
-        addon = context.preferences.addons.get(__package__)
-        if not addon: return {'CANCELLED'}
-        prefs = addon.preferences
-        
-        prefs.configs.remove(self.index)
-        return {'FINISHED'}
 
 class AUTOMATON_OT_add_rule(bpy.types.Operator):
     bl_idname = "automaton.add_rule"
     bl_label = "Add Rule"
     bl_description = "Add a new rule to the list"
-    config_index: bpy.props.IntProperty()
     
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        config = prefs.configs[self.config_index]
+        config = prefs.project_config
         config.rules.add()
         config.active_rule_index = len(config.rules) - 1
         core.save_config(context, config)
@@ -117,14 +90,13 @@ class AUTOMATON_OT_duplicate_rule(bpy.types.Operator):
     bl_idname = "automaton.duplicate_rule"
     bl_label = "Duplicate Rule"
     bl_description = "Duplicate the currently selected rule"
-    config_index: bpy.props.IntProperty()
     
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        config = prefs.configs[self.config_index]
+        config = prefs.project_config
         idx = config.active_rule_index
         
         if 0 <= idx < len(config.rules):
@@ -152,14 +124,13 @@ class AUTOMATON_OT_remove_rule(bpy.types.Operator):
     bl_idname = "automaton.remove_rule"
     bl_label = "Remove Rule"
     bl_description = "Delete the currently selected rule"
-    config_index: bpy.props.IntProperty()
     
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        config = prefs.configs[self.config_index]
+        config = prefs.project_config
         idx = config.active_rule_index
         if 0 <= idx < len(config.rules):
             config.rules.remove(idx)
@@ -171,7 +142,6 @@ class AUTOMATON_OT_move_rule(bpy.types.Operator):
     bl_idname = "automaton.move_rule"
     bl_label = "Move Rule"
     bl_description = "Move the selected rule up or down in the list"
-    config_index: bpy.props.IntProperty()
     direction: bpy.props.EnumProperty(items=[('UP', 'Up', ''), ('DOWN', 'Down', '')])
     
     def execute(self, context):
@@ -179,7 +149,7 @@ class AUTOMATON_OT_move_rule(bpy.types.Operator):
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        config = prefs.configs[self.config_index]
+        config = prefs.project_config
         active_idx = config.active_rule_index
         new_idx = active_idx - 1 if self.direction == 'UP' else active_idx + 1
         
@@ -195,7 +165,6 @@ class AUTOMATON_OT_clear_string(bpy.types.Operator):
     bl_label = "Clear Path"
     bl_description = "Clear the current text field"
     target: bpy.props.StringProperty()
-    config_index: bpy.props.IntProperty()
     is_rule_prop: bpy.props.BoolProperty(default=False)
     
     def execute(self, context):
@@ -203,15 +172,12 @@ class AUTOMATON_OT_clear_string(bpy.types.Operator):
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        config = prefs.configs[self.config_index]
+        config = prefs.project_config
         
         if self.is_rule_prop:
             if 0 <= config.active_rule_index < len(config.rules):
                 rule = config.rules[config.active_rule_index]
                 setattr(rule, self.target, "")
-        else:
-            if self.target == "scripts_path":
-                config.scripts_path = ""
         return {'FINISHED'}
 
 class AUTOMATON_OT_assign_current_version(bpy.types.Operator):
@@ -219,13 +185,11 @@ class AUTOMATON_OT_assign_current_version(bpy.types.Operator):
     bl_label = "Add Current Version"
     bl_description = "Add the current Blender version to the target list"
     
-    config_index: bpy.props.IntProperty()
-    
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
-        config = prefs.configs[self.config_index]
+        config = prefs.project_config
         
         if 0 <= config.active_rule_index < len(config.rules):
             rule = config.rules[config.active_rule_index]
@@ -258,56 +222,24 @@ class AUTOMATON_OT_toggle_local_rule(bpy.types.Operator):
             new_item.rule_id = self.rule_id
         return {'FINISHED'}
 
-class AUTOMATON_OT_pick_absolute_path(bpy.types.Operator):
-    bl_idname = "automaton.pick_absolute_path"
-    bl_label = "Pick Directory"
-    bl_description = "Open a file browser to select an absolute directory path"
-    directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
-    target: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    config_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
-
-    def invoke(self, context, event):
-        addon = context.preferences.addons.get(__package__)
-        if not addon: return {'CANCELLED'}
-        prefs = addon.preferences
-        config = prefs.configs[self.config_index]
-        current_dir = "//"
-        
-        if self.target == "scripts_path" and config.scripts_path:
-            current_dir = bpy.path.abspath(config.scripts_path)
-                
-        if current_dir and not current_dir.endswith(os.sep):
-            current_dir += os.sep
-            
-        self.directory = current_dir
-        context.window_manager.fileselect_add(self)
-        return {'RUNNING_MODAL'}
-        
-    def execute(self, context):
-        addon = context.preferences.addons.get(__package__)
-        if not addon: return {'CANCELLED'}
-        prefs = addon.preferences
-        
-        config = prefs.configs[self.config_index]
-        if self.target == "scripts_path":
-            config.scripts_path = self.directory
-        return {'FINISHED'}
-
 class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
     bl_idname = "automaton.pick_rule_path"
     bl_label = "Pick Directory"
-    bl_description = "Select a directory path relative to the scripts directory"
+    bl_description = "Select a directory path relative to the project root"
     directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
     prop_name: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    config_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
     
     def invoke(self, context, event):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        config = prefs.configs[self.config_index]
-        current_dir = bpy.path.abspath(config.scripts_path) if config.scripts_path else "//"
+        config = prefs.project_config
+        
+        if hasattr(bpy.data, "project") and bpy.data.project:
+            current_dir = bpy.path.abspath(bpy.data.project.root_path)
+        else:
+            current_dir = "//"
         
         # Try to start at the currently set path
         if 0 <= config.active_rule_index < len(config.rules):
@@ -331,12 +263,13 @@ class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
-        config = prefs.configs[self.config_index]
+        config = prefs.project_config
         
         result_path = self.directory
-        if config.scripts_path:
+        
+        if hasattr(bpy.data, "project") and bpy.data.project:
             try:
-                abs_root = os.path.abspath(bpy.path.abspath(config.scripts_path))
+                abs_root = os.path.abspath(bpy.path.abspath(bpy.data.project.root_path))
                 abs_dir = os.path.abspath(bpy.path.abspath(self.directory))
                 rel = os.path.relpath(abs_dir, abs_root)
                 rel = rel.replace('\\', '/')
@@ -451,25 +384,22 @@ class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
     bl_idname = "automaton.dry_run_rule"
     bl_label = "Dry Run Target List"
     bl_description = "Check system console for a list of all files targeted by this rule"
-    
-    config_index: bpy.props.IntProperty()
-    rule_index: bpy.props.IntProperty()
 
     def execute(self, context):
         addon = context.preferences.addons.get(__package__)
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        config = prefs.configs[self.config_index]
-        rule = config.rules[self.rule_index]
+        config = prefs.project_config
+        rule = config.rules[config.active_rule_index]
         
-        if not config.scripts_path:
-            self.report({'WARNING'}, "Scripts directory is not set.")
+        if not hasattr(bpy.data, "project") or not bpy.data.project:
+            self.report({'WARNING'}, "No Active Project.")
             return {'CANCELLED'}
             
-        abs_root = bpy.path.abspath(config.scripts_path)
+        abs_root = bpy.path.abspath(bpy.data.project.root_path)
         if not os.path.isdir(abs_root):
-            self.report({'WARNING'}, "Invalid scripts directory.")
+            self.report({'WARNING'}, "Invalid project directory.")
             return {'CANCELLED'}
             
         matched_files = []
@@ -505,7 +435,7 @@ class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
             self.report({'INFO'}, "Dry run: No files matched these conditions.")
         else:
             print(f"\n--- Automaton Dry Run: [{rule.handler_type}] {rule.script_file} ---")
-            print(f"Scripts Directory: {abs_root}")
+            print(f"Project Directory: {abs_root}")
             for f in matched_files:
                 print(f"  Match: {f}")
             print(f"--- Total Files Targeted: {len(matched_files)} ---\n")
@@ -515,8 +445,6 @@ class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
 
 classes = (
     AUTOMATON_OT_run_script,
-    AUTOMATON_OT_add_config,
-    AUTOMATON_OT_remove_config,
     AUTOMATON_OT_add_rule,
     AUTOMATON_OT_duplicate_rule,
     AUTOMATON_OT_remove_rule,
@@ -524,7 +452,6 @@ classes = (
     AUTOMATON_OT_clear_string,
     AUTOMATON_OT_assign_current_version,
     AUTOMATON_OT_toggle_local_rule,
-    AUTOMATON_OT_pick_absolute_path,
     AUTOMATON_OT_pick_rule_path,
     AUTOMATON_OT_cooldown_icon,
     AUTOMATON_OT_session_icon,

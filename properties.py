@@ -16,13 +16,13 @@ def trigger_save(self, context):
         return
     prefs = addon.preferences
     
-    if hasattr(self, "rules") and hasattr(self, "scripts_path"):  
+    if hasattr(self, "rules"):  
         core.save_config(context, self)
     elif hasattr(self, "script_file"):  
-        for config in prefs.configs:
-            for rule in config.rules:
+        if prefs.project_config:
+            for rule in prefs.project_config.rules:
                 if rule.as_pointer() == self.as_pointer():
-                    core.save_config(context, config)
+                    core.save_config(context, prefs.project_config)
                     return
 
 def trigger_load(self, context):
@@ -34,8 +34,6 @@ def trigger_load(self, context):
 
 def get_available_scripts(self, context):
     """Callback to populate the EnumProperty with scripts and directories from the resolved path."""
-    # Tuples contain: (identifier, name, description, icon, unique_number)
-    # Blender strictly requires ALL items in a dynamic enum to have the exact same tuple length.
     items = [("NONE", "None", "No script or directory selected", 'NONE', 0)]
     try:
         addon = context.preferences.addons.get(__package__)
@@ -44,13 +42,14 @@ def get_available_scripts(self, context):
         prefs = addon.preferences
         
         scripts_dir = None
-        for config in prefs.configs:
-            for rule in config.rules:
+        if prefs.project_config:
+            for rule in prefs.project_config.rules:
                 if rule.as_pointer() == self.as_pointer():
-                    scripts_dir = core.get_scripts_dir(config)
+                    scripts_dir = core.get_scripts_dir(prefs.project_config)
                     break
-            if scripts_dir:
-                break
+                    
+        if not scripts_dir and hasattr(bpy.data, "project") and bpy.data.project:
+           scripts_dir = core.get_scripts_dir()
                 
         if scripts_dir and os.path.isdir(scripts_dir):
             py_files, py_dirs = core.get_cached_items(scripts_dir)
@@ -58,9 +57,7 @@ def get_available_scripts(self, context):
             idx = 1
             for i, d in enumerate(sorted(py_dirs)):
                 
-                # Insert a visual separator line between groups
                 if i > 0:
-                    # Identifiers MUST be unique.
                     items.append((f"__SEP_{idx}__", "", "", 'NONE', idx))
                     idx += 1
                 
@@ -93,7 +90,7 @@ SCOPE_HELP_STRING = (
     "Directory Wildcard Syntax:\n"
     "  * = Matches any directories/characters (e.g., '*/characters/*')\n"
     "  ? = Matches any single character (e.g., 'shot_0?/')\n"
-    "  // = Starts match strictly from Scripts Directory (e.g., '//assets/')\n"
+    "  // = Starts match strictly from Project Root (e.g., '//assets/')\n"
     "Auto-Wildcards:\n"
     "  'chars' becomes '*chars*'\n"
     "  '//assets' becomes '//assets/*'\n"
@@ -207,22 +204,11 @@ class AutomatonConfig(bpy.types.PropertyGroup):
     name: bpy.props.StringProperty(
         name="Configuration Name",
         description="Name of the configuration",
-        default="New Configuration",
+        default="Project Configuration",
         update=trigger_save
-    )
-    scripts_path: bpy.props.StringProperty(
-        name="Scripts Directory",
-        description="Choose the main directory for scripts and configuration",
-        default="",
-        update=trigger_load
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
     active_rule_index: bpy.props.IntProperty()
-    
-    expanded: bpy.props.BoolProperty(
-        name="Expanded",
-        default=True
-    )
 
 classes = (
     AutomatonRule,

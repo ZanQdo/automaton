@@ -186,9 +186,9 @@ class AUTOMATON_PT_panel_base:
         if not addon: return
         prefs = addon.preferences
         
-        if len(prefs.configs) == 0:
-            layout.label(text="No configurations.", icon='ERROR')
-            layout.operator("preferences.addon_show", text="Open Preferences", icon='PREFERENCES').module = __package__
+        if not hasattr(bpy.data, "project") or not bpy.data.project:
+            layout.label(text="No active project.", icon='ERROR')
+            layout.label(text="Automaton requires a Blender Project.")
             return
 
         current_file = bpy.data.filepath
@@ -199,18 +199,17 @@ class AUTOMATON_PT_panel_base:
         
         has_valid_scripts = False
         
-        for config in prefs.configs:
-            scripts_dir = core.get_scripts_dir(config)
-            if not scripts_dir or not os.path.isdir(scripts_dir):
-                continue
-            
-            scripts_path_norm = ""
-            if config.scripts_path:
-                scripts_path_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.scripts_path))).replace('\\', '/')
-                if not scripts_path_norm.endswith('/'):
-                    scripts_path_norm += '/'
+        config = prefs.project_config
+        scripts_dir = core.get_scripts_dir(config)
+        
+        if scripts_dir and os.path.isdir(scripts_dir):
+            project_root_norm = ""
+            if hasattr(bpy.data, "project") and bpy.data.project and bpy.data.project.root_path:
+                project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(bpy.data.project.root_path))).replace('\\', '/')
+                if not project_root_norm.endswith('/'):
+                    project_root_norm += '/'
                     
-            precalc_paths = (filename, filepath_norm, scripts_path_norm)
+            precalc_paths = (filename, filepath_norm, project_root_norm)
                 
             active_rules = []
             for rule in config.rules:
@@ -218,7 +217,7 @@ class AUTOMATON_PT_panel_base:
                     active_rules.append(rule)
                     
             if active_rules:
-                title = config.name if config.name else "Configuration Scripts"
+                title = config.name if config.name else "Project Scripts"
                 if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
                     has_valid_scripts = True
                     
