@@ -18,16 +18,16 @@ _session_history = set()    # {local_rule_id} for once-per-session tracking
 #    Path Resolution Helpers
 # ------------------------------------------------------------------------
 
-def get_scripts_dir(project):
-    """Resolves the absolute path to the scripts directory based on project root and relative path."""
-    if not project.project_root:
+def get_scripts_dir(config):
+    """Resolves the absolute path to the scripts directory based on config root and relative path."""
+    if not config.config_root:
         return ""
-    root = bpy.path.abspath(project.project_root)
+    root = bpy.path.abspath(config.config_root)
     
-    if not project.scripts_rel_path:
+    if not config.scripts_rel_path:
         return os.path.normpath(root)
         
-    raw_rel = project.scripts_rel_path
+    raw_rel = config.scripts_rel_path
     if raw_rel.startswith('//'):
         raw_rel = raw_rel[2:]
         
@@ -71,7 +71,7 @@ def get_cached_items(scripts_dir):
 #    Rule Validation / Path Matching Logic
 # ------------------------------------------------------------------------
 
-def check_rule_conditions(project, filepath, file_filter, file_exclude, scope_include, scope_exclude, blender_versions="", precalc_paths=None):
+def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_include, scope_exclude, blender_versions="", precalc_paths=None):
     """Evaluates if a given blend file matches the flat rule scoping criteria."""
     
     # 0. Blender Version Check
@@ -90,15 +90,15 @@ def check_rule_conditions(project, filepath, file_filter, file_exclude, scope_in
 
     # Unpack precalculated paths to save CPU cycles inside loops
     if precalc_paths:
-        filename, filepath_norm, project_root_norm = precalc_paths
+        filename, filepath_norm, config_root_norm = precalc_paths
     else:
         filename = os.path.basename(filepath) if filepath else ""
         filepath_norm = os.path.normcase(os.path.abspath(filepath)).replace('\\', '/') if filepath else ""
-        project_root_norm = ""
-        if project and project.project_root:
-            project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(project.project_root))).replace('\\', '/')
-            if not project_root_norm.endswith('/'):
-                project_root_norm += '/'
+        config_root_norm = ""
+        if config and config.config_root:
+            config_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.config_root))).replace('\\', '/')
+            if not config_root_norm.endswith('/'):
+                config_root_norm += '/'
 
     def format_file_pattern(p):
         p = p.strip()
@@ -129,8 +129,8 @@ def check_rule_conditions(project, filepath, file_filter, file_exclude, scope_in
         p_norm = os.path.normcase(p).replace('\\', '/')
         
         if p_norm.startswith('//'):
-            if project_root_norm:
-                p_norm = project_root_norm + p_norm[2:]
+            if config_root_norm:
+                p_norm = config_root_norm + p_norm[2:]
             else:
                 p_norm = '*' + p_norm[1:]
                 
@@ -175,19 +175,19 @@ def get_rule_id(rule):
 #    JSON Configuration Handlers
 # ------------------------------------------------------------------------
 
-def get_config_path(project):
-    scripts_dir = get_scripts_dir(project)
+def get_config_path(config):
+    scripts_dir = get_scripts_dir(config)
     if not scripts_dir or not os.path.isdir(scripts_dir):
         return None
     return os.path.join(scripts_dir, 'automaton_config.json')
 
-def save_config(context, project):
-    config_path = get_config_path(project)
+def save_config(context, config):
+    config_path = get_config_path(config)
     if not config_path: 
         return
         
-    data = {"name": project.name, "rules": []}
-    for rule in project.rules:
+    data = {"name": config.name, "rules": []}
+    for rule in config.rules:
         data["rules"].append({
             "script_file": rule.script_file,
             "handler_type": rule.handler_type,
@@ -207,12 +207,12 @@ def save_config(context, project):
     except (OSError, TypeError, ValueError) as e:
         print(f"Automaton: Error saving config: {e}")
 
-def load_config(context, project):
+def load_config(context, config):
     global _is_loading_config
-    config_path = get_config_path(project)
+    config_path = get_config_path(config)
     
     _is_loading_config = True
-    project.rules.clear()
+    config.rules.clear()
     
     if config_path and os.path.exists(config_path):
         try:
@@ -220,12 +220,12 @@ def load_config(context, project):
                 data = json.load(f)
                 
             if isinstance(data, dict) and "name" in data:
-                project.name = data.get("name", "New Project")
+                config.name = data.get("name", "New Configuration")
                 
             rules_data = data if isinstance(data, list) else data.get("rules", [])
             
             for item in rules_data:
-                rule = project.rules.add()
+                rule = config.rules.add()
                 for key in ["script_file", "handler_type", "blender_versions", "file_filter", "file_exclude", "dir_scope_include", "dir_scope_exclude"]:
                     setattr(rule, key, item.get(key, getattr(rule, key)))
                 rule.cooldown_hours = item.get("cooldown_hours", 0.0)
@@ -303,7 +303,7 @@ def get_compiled_script(filepath):
         print(f"Automaton Compile Error ({filepath}): {e}")
         return None
 
-def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwargs):
+def execute_rules(config, scripts_dir, handler_name, rules_list, *args, **kwargs):
     scene = bpy.context.scene
     disabled_local_ids = []
     if scene and hasattr(scene, "automaton_disabled_rules"):
@@ -314,14 +314,14 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
     # Pre-calculate expensive string normalizations ONCE per frame/handler execution
     filename = os.path.basename(current_file) if current_file else ""
     filepath_norm = os.path.normcase(os.path.abspath(current_file)).replace('\\', '/') if current_file else ""
-    project_root_norm = ""
+    config_root_norm = ""
     
-    if project and project.project_root:
-        project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(project.project_root))).replace('\\', '/')
-        if not project_root_norm.endswith('/'):
-            project_root_norm += '/'
+    if config and config.config_root:
+        config_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.config_root))).replace('\\', '/')
+        if not config_root_norm.endswith('/'):
+            config_root_norm += '/'
             
-    precalc_paths = (filename, filepath_norm, project_root_norm)
+    precalc_paths = (filename, filepath_norm, config_root_norm)
 
     history = None
     current_time = time.time()
@@ -346,7 +346,7 @@ def execute_rules(project, scripts_dir, handler_name, rules_list, *args, **kwarg
         
         # Check Scopes using pre-calculated paths
         if not check_rule_conditions(
-            project, current_file, r_filter, r_exclude, r_scope_in, r_scope_ex, r_versions, precalc_paths
+            config, current_file, r_filter, r_exclude, r_scope_in, r_scope_ex, r_versions, precalc_paths
         ):
             continue
         
@@ -419,10 +419,10 @@ def run_automated_scripts(handler_name, addon_id="automaton", *args, **kwargs):
     addon_prefs = bpy.context.preferences.addons.get(addon_id)
     if not addon_prefs: return
         
-    for project in addon_prefs.preferences.projects:
-        scripts_dir = get_scripts_dir(project)
-        if scripts_dir and os.path.isdir(scripts_dir) and project.rules:
-            execute_rules(project, scripts_dir, handler_name, project.rules, *args, **kwargs)
+    for config in addon_prefs.preferences.configs:
+        scripts_dir = get_scripts_dir(config)
+        if scripts_dir and os.path.isdir(scripts_dir) and config.rules:
+            execute_rules(config, scripts_dir, handler_name, config.rules, *args, **kwargs)
 
 def register_core_timers():
     if not bpy.app.timers.is_registered(_timer_save_history):

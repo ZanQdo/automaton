@@ -16,13 +16,13 @@ def trigger_save(self, context):
         return
     prefs = addon.preferences
     
-    if hasattr(self, "rules") and hasattr(self, "project_root"):  
+    if hasattr(self, "rules") and hasattr(self, "config_root"):  
         core.save_config(context, self)
     elif hasattr(self, "script_file"):  
-        for project in prefs.projects:
-            for rule in project.rules:
+        for config in prefs.configs:
+            for rule in config.rules:
                 if rule.as_pointer() == self.as_pointer():
-                    core.save_config(context, project)
+                    core.save_config(context, config)
                     return
 
 def trigger_load(self, context):
@@ -33,11 +33,11 @@ def trigger_load(self, context):
         core.load_config(context, self)
 
 def auto_detect_scripts_path(self, context):
-    """Callback when project_root changes. Sets scripts path."""
+    """Callback when config_root changes. Sets scripts path."""
     if core._is_loading_config:
         return
         
-    if self.project_root:
+    if self.config_root:
         self.scripts_rel_path = "automaton"
             
     trigger_load(self, context)
@@ -54,10 +54,10 @@ def get_available_scripts(self, context):
         prefs = addon.preferences
         
         scripts_dir = None
-        for project in prefs.projects:
-            for rule in project.rules:
+        for config in prefs.configs:
+            for rule in config.rules:
                 if rule.as_pointer() == self.as_pointer():
-                    scripts_dir = core.get_scripts_dir(project)
+                    scripts_dir = core.get_scripts_dir(config)
                     break
             if scripts_dir:
                 break
@@ -103,7 +103,7 @@ SCOPE_HELP_STRING = (
     "Directory Wildcard Syntax:\n"
     "  * = Matches any directories/characters (e.g., '*/characters/*')\n"
     "  ? = Matches any single character (e.g., 'shot_0?/')\n"
-    "  // = Starts match strictly from Project Root (e.g., '//assets/')\n"
+    "  // = Starts match strictly from Config Root (e.g., '//assets/')\n"
     "Auto-Wildcards:\n"
     "  'chars' becomes '*chars*'\n"
     "  '//assets' becomes '//assets/*'\n"
@@ -213,22 +213,22 @@ class AutomatonRule(bpy.types.PropertyGroup):
 class AutomatonLocalOverride(bpy.types.PropertyGroup):
     rule_id: bpy.props.StringProperty()
 
-class AutomatonProject(bpy.types.PropertyGroup):
+class AutomatonConfig(bpy.types.PropertyGroup):
     name: bpy.props.StringProperty(
-        name="Project Name",
-        description="Name of the project configuration",
-        default="New Project",
+        name="Configuration Name",
+        description="Name of the configuration",
+        default="New Configuration",
         update=trigger_save
     )
-    project_root: bpy.props.StringProperty(
-        name="Project Root Directory",
-        description="Choose the main absolute root directory of your project",
+    config_root: bpy.props.StringProperty(
+        name="Configuration Root Directory",
+        description="Choose the main absolute root directory",
         default="",
         update=auto_detect_scripts_path
     )
     scripts_rel_path: bpy.props.StringProperty(
         name="Scripts Sub-path",
-        description="Relative path from project root to the scripts directory",
+        description="Relative path from config root to the scripts directory",
         default="automaton",
         update=trigger_load
     )
@@ -243,5 +243,5 @@ class AutomatonProject(bpy.types.PropertyGroup):
 classes = (
     AutomatonRule,
     AutomatonLocalOverride,
-    AutomatonProject,
+    AutomatonConfig,
 )

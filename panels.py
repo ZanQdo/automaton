@@ -186,8 +186,8 @@ class AUTOMATON_PT_panel_base:
         if not addon: return
         prefs = addon.preferences
         
-        if len(prefs.projects) == 0:
-            layout.label(text="No projects configured.", icon='ERROR')
+        if len(prefs.configs) == 0:
+            layout.label(text="No configurations.", icon='ERROR')
             layout.operator("preferences.addon_show", text="Open Preferences", icon='PREFERENCES').module = __package__
             return
 
@@ -199,26 +199,26 @@ class AUTOMATON_PT_panel_base:
         
         has_valid_scripts = False
         
-        for project in prefs.projects:
-            scripts_dir = core.get_scripts_dir(project)
+        for config in prefs.configs:
+            scripts_dir = core.get_scripts_dir(config)
             if not scripts_dir or not os.path.isdir(scripts_dir):
                 continue
             
-            project_root_norm = ""
-            if project.project_root:
-                project_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(project.project_root))).replace('\\', '/')
-                if not project_root_norm.endswith('/'):
-                    project_root_norm += '/'
+            config_root_norm = ""
+            if config.config_root:
+                config_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.config_root))).replace('\\', '/')
+                if not config_root_norm.endswith('/'):
+                    config_root_norm += '/'
                     
-            precalc_paths = (filename, filepath_norm, project_root_norm)
+            precalc_paths = (filename, filepath_norm, config_root_norm)
                 
             active_rules = []
-            for rule in project.rules:
-                if core.check_rule_conditions(project, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude, rule.blender_versions, precalc_paths):
+            for rule in config.rules:
+                if core.check_rule_conditions(config, current_file, rule.file_filter, rule.file_exclude, rule.dir_scope_include, rule.dir_scope_exclude, rule.blender_versions, precalc_paths):
                     active_rules.append(rule)
                     
             if active_rules:
-                title = project.name if project.name else "Project Scripts"
+                title = config.name if config.name else "Configuration Scripts"
                 if self.draw_scripts_box(layout, context, scripts_dir, active_rules, title):
                     has_valid_scripts = True
                     

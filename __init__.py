@@ -50,9 +50,9 @@ def sync_ui_with_configs():
         if panels.AUTOMATON_PT_view3d_panel.bl_category != addon_prefs.panel_tab_name:
             preferences.update_panel_category(addon_prefs, bpy.context)
         
-        for project in addon_prefs.projects:
-            if project.project_root:
-                core.load_config(bpy.context, project)
+        for config in addon_prefs.configs:
+            if config.config_root:
+                core.load_config(bpy.context, config)
             
     return None
 
