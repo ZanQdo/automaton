@@ -55,6 +55,15 @@ def sync_ui_with_configs():
             
     return None
 
+@bpy.app.handlers.persistent
+def auto_load_project_config(dummy):
+    """Loads the project config whenever a blend file is opened."""
+    prefs = bpy.context.preferences.addons.get(__package__)
+    if prefs and hasattr(prefs, 'preferences'):
+        if prefs.preferences.project_config:
+            from . import core
+            core.load_config(bpy.context, prefs.preferences.project_config)
+
 def register():
     # Register in strictly dependent order: Properties -> Operators -> Preferences -> Panels
     for cls in properties.classes:
@@ -76,10 +85,17 @@ def register():
     
     # Execute sync once shortly after addon loads
     bpy.app.timers.register(sync_ui_with_configs, first_interval=0.1)
+    
+    # Hook into file loading to update rules when opening different projects
+    if auto_load_project_config not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(auto_load_project_config)
 
 def unregister():
     if bpy.app.timers.is_registered(sync_ui_with_configs):
         bpy.app.timers.unregister(sync_ui_with_configs)
+        
+    if auto_load_project_config in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(auto_load_project_config)
         
     core.unregister_core_timers()
     
