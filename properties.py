@@ -16,7 +16,7 @@ def trigger_save(self, context):
         return
     prefs = addon.preferences
     
-    if hasattr(self, "rules") and hasattr(self, "config_root"):  
+    if hasattr(self, "rules") and hasattr(self, "scripts_path"):  
         core.save_config(context, self)
     elif hasattr(self, "script_file"):  
         for config in prefs.configs:
@@ -93,7 +93,7 @@ SCOPE_HELP_STRING = (
     "Directory Wildcard Syntax:\n"
     "  * = Matches any directories/characters (e.g., '*/characters/*')\n"
     "  ? = Matches any single character (e.g., 'shot_0?/')\n"
-    "  // = Starts match strictly from Config Root (e.g., '//assets/')\n"
+    "  // = Starts match strictly from Scripts Directory (e.g., '//assets/')\n"
     "Auto-Wildcards:\n"
     "  'chars' becomes '*chars*'\n"
     "  '//assets' becomes '//assets/*'\n"
@@ -210,15 +210,9 @@ class AutomatonConfig(bpy.types.PropertyGroup):
         default="New Configuration",
         update=trigger_save
     )
-    config_root: bpy.props.StringProperty(
-        name="Configuration Root Directory",
-        description="Choose the main absolute root directory",
-        default="",
-        update=trigger_load
-    )
-    scripts_rel_path: bpy.props.StringProperty(
-        name="Scripts Sub-path",
-        description="Relative path from config root to the scripts directory",
+    scripts_path: bpy.props.StringProperty(
+        name="Scripts Directory",
+        description="Choose the main directory for scripts and configuration",
         default="",
         update=trigger_load
     )

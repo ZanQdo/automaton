@@ -210,10 +210,8 @@ class AUTOMATON_OT_clear_string(bpy.types.Operator):
                 rule = config.rules[config.active_rule_index]
                 setattr(rule, self.target, "")
         else:
-            if self.target == "config_root":
-                config.config_root = ""
-            elif self.target == "scripts_rel_path":
-                config.scripts_rel_path = ""
+            if self.target == "scripts_path":
+                config.scripts_path = ""
         return {'FINISHED'}
 
 class AUTOMATON_OT_assign_current_version(bpy.types.Operator):
@@ -275,8 +273,8 @@ class AUTOMATON_OT_pick_absolute_path(bpy.types.Operator):
         config = prefs.configs[self.config_index]
         current_dir = "//"
         
-        if self.target == "config_root" and config.config_root:
-            current_dir = bpy.path.abspath(config.config_root)
+        if self.target == "scripts_path" and config.scripts_path:
+            current_dir = bpy.path.abspath(config.scripts_path)
                 
         if current_dir and not current_dir.endswith(os.sep):
             current_dir += os.sep
@@ -291,64 +289,14 @@ class AUTOMATON_OT_pick_absolute_path(bpy.types.Operator):
         prefs = addon.preferences
         
         config = prefs.configs[self.config_index]
-        if self.target == "config_root":
-            config.config_root = self.directory
-        return {'FINISHED'}
-
-class AUTOMATON_OT_pick_path(bpy.types.Operator):
-    bl_idname = "automaton.pick_path"
-    bl_label = "Pick Directory"
-    bl_description = "Open a file browser to select a directory path relative to the root config directory"
-    directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
-    target: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    config_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    
-    def invoke(self, context, event):
-        addon = context.preferences.addons.get(__package__)
-        if not addon: return {'CANCELLED'}
-        prefs = addon.preferences
-        
-        config = prefs.configs[self.config_index]
-        current_dir = bpy.path.abspath(config.config_root) if config.config_root else "//"
-        target_dir = core.get_scripts_dir(config)
-        if target_dir and os.path.exists(target_dir):
-            current_dir = target_dir
-
-        if current_dir and not current_dir.endswith(os.sep):
-            current_dir += os.sep
-        self.directory = current_dir
-        context.window_manager.fileselect_add(self)
-        return {'RUNNING_MODAL'}
-        
-    def execute(self, context):
-        addon = context.preferences.addons.get(__package__)
-        if not addon: return {'CANCELLED'}
-        prefs = addon.preferences
-        config = prefs.configs[self.config_index]
-        
-        if config.config_root:
-            try:
-                abs_root = os.path.abspath(bpy.path.abspath(config.config_root))
-                abs_dir = os.path.abspath(bpy.path.abspath(self.directory))
-                rel = os.path.relpath(abs_dir, abs_root)
-                rel = rel.replace('\\', '/')
-                if rel == ".":
-                    rel = ""
-                result_path = rel
-            except ValueError:
-                result_path = self.directory
-        else:
-            result_path = self.directory
-        
-        if self.target == "scripts_rel_path":
-            config.scripts_rel_path = result_path
-            
+        if self.target == "scripts_path":
+            config.scripts_path = self.directory
         return {'FINISHED'}
 
 class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
     bl_idname = "automaton.pick_rule_path"
     bl_label = "Pick Directory"
-    bl_description = "Select a directory path relative to the config root"
+    bl_description = "Select a directory path relative to the scripts directory"
     directory: bpy.props.StringProperty(subtype="DIR_PATH", options={'SKIP_SAVE'})
     prop_name: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     config_index: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -359,7 +307,7 @@ class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
         prefs = addon.preferences
         
         config = prefs.configs[self.config_index]
-        current_dir = bpy.path.abspath(config.config_root) if config.config_root else "//"
+        current_dir = bpy.path.abspath(config.scripts_path) if config.scripts_path else "//"
         
         # Try to start at the currently set path
         if 0 <= config.active_rule_index < len(config.rules):
@@ -386,9 +334,9 @@ class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
         config = prefs.configs[self.config_index]
         
         result_path = self.directory
-        if config.config_root:
+        if config.scripts_path:
             try:
-                abs_root = os.path.abspath(bpy.path.abspath(config.config_root))
+                abs_root = os.path.abspath(bpy.path.abspath(config.scripts_path))
                 abs_dir = os.path.abspath(bpy.path.abspath(self.directory))
                 rel = os.path.relpath(abs_dir, abs_root)
                 rel = rel.replace('\\', '/')
@@ -515,13 +463,13 @@ class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
         config = prefs.configs[self.config_index]
         rule = config.rules[self.rule_index]
         
-        if not config.config_root:
-            self.report({'WARNING'}, "Configuration root is not set.")
+        if not config.scripts_path:
+            self.report({'WARNING'}, "Scripts directory is not set.")
             return {'CANCELLED'}
             
-        abs_root = bpy.path.abspath(config.config_root)
+        abs_root = bpy.path.abspath(config.scripts_path)
         if not os.path.isdir(abs_root):
-            self.report({'WARNING'}, "Invalid configuration root directory.")
+            self.report({'WARNING'}, "Invalid scripts directory.")
             return {'CANCELLED'}
             
         matched_files = []
@@ -557,7 +505,7 @@ class AUTOMATON_OT_dry_run_rule(bpy.types.Operator):
             self.report({'INFO'}, "Dry run: No files matched these conditions.")
         else:
             print(f"\n--- Automaton Dry Run: [{rule.handler_type}] {rule.script_file} ---")
-            print(f"Configuration Root: {abs_root}")
+            print(f"Scripts Directory: {abs_root}")
             for f in matched_files:
                 print(f"  Match: {f}")
             print(f"--- Total Files Targeted: {len(matched_files)} ---\n")
@@ -577,7 +525,6 @@ classes = (
     AUTOMATON_OT_assign_current_version,
     AUTOMATON_OT_toggle_local_rule,
     AUTOMATON_OT_pick_absolute_path,
-    AUTOMATON_OT_pick_path,
     AUTOMATON_OT_pick_rule_path,
     AUTOMATON_OT_cooldown_icon,
     AUTOMATON_OT_session_icon,

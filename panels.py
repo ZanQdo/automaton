@@ -204,13 +204,13 @@ class AUTOMATON_PT_panel_base:
             if not scripts_dir or not os.path.isdir(scripts_dir):
                 continue
             
-            config_root_norm = ""
-            if config.config_root:
-                config_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.config_root))).replace('\\', '/')
-                if not config_root_norm.endswith('/'):
-                    config_root_norm += '/'
+            scripts_path_norm = ""
+            if config.scripts_path:
+                scripts_path_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.scripts_path))).replace('\\', '/')
+                if not scripts_path_norm.endswith('/'):
+                    scripts_path_norm += '/'
                     
-            precalc_paths = (filename, filepath_norm, config_root_norm)
+            precalc_paths = (filename, filepath_norm, scripts_path_norm)
                 
             active_rules = []
             for rule in config.rules:

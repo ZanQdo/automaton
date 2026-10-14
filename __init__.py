@@ -51,7 +51,7 @@ def sync_ui_with_configs():
             preferences.update_panel_category(addon_prefs, bpy.context)
         
         for config in addon_prefs.configs:
-            if config.config_root:
+            if config.scripts_path:
                 core.load_config(bpy.context, config)
             
     return None

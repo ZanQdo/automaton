@@ -19,20 +19,10 @@ _session_history = set()    # {local_rule_id} for once-per-session tracking
 # ------------------------------------------------------------------------
 
 def get_scripts_dir(config):
-    """Resolves the absolute path to the scripts directory based on config root and relative path."""
-    if not config.config_root:
+    """Resolves the absolute path to the scripts directory."""
+    if not config.scripts_path:
         return ""
-    root = bpy.path.abspath(config.config_root)
-    
-    if not config.scripts_rel_path:
-        return os.path.normpath(root)
-        
-    raw_rel = config.scripts_rel_path
-    if raw_rel.startswith('//'):
-        raw_rel = raw_rel[2:]
-        
-    rel_path = os.path.normpath(raw_rel)
-    return os.path.normpath(os.path.join(root, rel_path))
+    return os.path.normpath(bpy.path.abspath(config.scripts_path))
 
 def get_cached_items(scripts_dir):
     """Throttles recursive directory walks and returns a tuple of (files, directories)."""
@@ -90,15 +80,15 @@ def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_inc
 
     # Unpack precalculated paths to save CPU cycles inside loops
     if precalc_paths:
-        filename, filepath_norm, config_root_norm = precalc_paths
+        filename, filepath_norm, scripts_path_norm = precalc_paths
     else:
         filename = os.path.basename(filepath) if filepath else ""
         filepath_norm = os.path.normcase(os.path.abspath(filepath)).replace('\\', '/') if filepath else ""
-        config_root_norm = ""
-        if config and config.config_root:
-            config_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.config_root))).replace('\\', '/')
-            if not config_root_norm.endswith('/'):
-                config_root_norm += '/'
+        scripts_path_norm = ""
+        if config and config.scripts_path:
+            scripts_path_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.scripts_path))).replace('\\', '/')
+            if not scripts_path_norm.endswith('/'):
+                scripts_path_norm += '/'
 
     def format_file_pattern(p):
         p = p.strip()
@@ -129,8 +119,8 @@ def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_inc
         p_norm = os.path.normcase(p).replace('\\', '/')
         
         if p_norm.startswith('//'):
-            if config_root_norm:
-                p_norm = config_root_norm + p_norm[2:]
+            if scripts_path_norm:
+                p_norm = scripts_path_norm + p_norm[2:]
             else:
                 p_norm = '*' + p_norm[1:]
                 
@@ -314,14 +304,14 @@ def execute_rules(config, scripts_dir, handler_name, rules_list, *args, **kwargs
     # Pre-calculate expensive string normalizations ONCE per frame/handler execution
     filename = os.path.basename(current_file) if current_file else ""
     filepath_norm = os.path.normcase(os.path.abspath(current_file)).replace('\\', '/') if current_file else ""
-    config_root_norm = ""
+    scripts_path_norm = ""
     
-    if config and config.config_root:
-        config_root_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.config_root))).replace('\\', '/')
-        if not config_root_norm.endswith('/'):
-            config_root_norm += '/'
+    if config and config.scripts_path:
+        scripts_path_norm = os.path.normcase(os.path.abspath(bpy.path.abspath(config.scripts_path))).replace('\\', '/')
+        if not scripts_path_norm.endswith('/'):
+            scripts_path_norm += '/'
             
-    precalc_paths = (filename, filepath_norm, config_root_norm)
+    precalc_paths = (filename, filepath_norm, scripts_path_norm)
 
     history = None
     current_time = time.time()

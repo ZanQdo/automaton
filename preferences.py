@@ -281,7 +281,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
     def draw_single_config(self, box, config, config_idx):
         col = box.column()
         
-        col.label(text="Configuration Paths", icon='FILE_FOLDER')
+        col.label(text="Configuration Path", icon='FILE_FOLDER')
         
         path_box = col.box()
         path_col = path_box.column(align=True)
@@ -306,14 +306,13 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
             clear_op.config_index = config_idx
             clear_op.is_rule_prop = False
 
-        draw_path_row("config_root", "Configuration Root", 'FILE_FOLDER', "automaton.pick_absolute_path")
-        draw_path_row("scripts_rel_path", "Scripts Sub-path", 'FILE_FOLDER', "automaton.pick_path")
+        draw_path_row("scripts_path", "Scripts Directory", 'FILE_FOLDER', "automaton.pick_absolute_path")
         
         scripts_dir = core.get_scripts_dir(config)
         if not scripts_dir or not os.path.isdir(scripts_dir):
             err_box = path_col.box()
             err_box.alert = True
-            err_box.label(text="Invalid Configuration Root or Scripts Sub-path.", icon='ERROR')
+            err_box.label(text="Invalid Scripts Directory.", icon='ERROR')
             return
             
         resolved_label = path_col.row()
