@@ -1,4 +1,5 @@
 import bpy
+import os
 from . import core, properties
 
 # ------------------------------------------------------------------------
@@ -195,9 +196,103 @@ def draw_rule_details(layout, rule, config):
                 btn_text = "Scan Target List"
                 op = run_row.operator("automaton.dry_run_rule", text=btn_text, icon='CONSOLE')
 
+def draw_general_settings(prefs, layout):
+    box = layout.box()
+    
+    col = box.column()
+    
+    def draw_setting_row(prop_name, label_text, icon_name):
+        split = col.split(factor=0.35)
+        left = split.row()
+        left.alignment = 'RIGHT'
+        left.label(text=label_text)
+        
+        right = split.row(align=True)
+        right.label(icon=icon_name)
+        right.prop(prefs, prop_name, text="")
+
+    draw_setting_row("panel_tab_name", "Tab Name", 'PROPERTIES')
+    draw_setting_row("show_in_view3d", "Show in 3D Viewport", 'VIEW3D')
+    draw_setting_row("show_in_vse", "Show in Sequence Editor", 'SEQUENCE')
+
+def draw_project_config(prefs, layout):
+    if not hasattr(bpy.data, "project") or not bpy.data.project:
+        empty_box = layout.box()
+        empty_box.alert = True
+        empty_box.label(text="No Active Project. Automaton requires a Blender 5.3+ Project.", icon='ERROR')
+        return
+        
+    config = prefs.project_config
+    project = bpy.data.project
+    project_name = getattr(project, "name", "")
+    if not project_name:
+        project_name = "Unnamed Project"
+    
+    box = layout.box()
+    col = box.column()
+    
+    # Emphasize the Project Name with a dedicated header box
+    header_box = col.box()
+    header_row = header_box.row()
+    header_row.scale_y = 1.5
+    header_row.label(text=f"Active Project: {project_name}", icon='WORKSPACE')
+    
+    col.separator()
+    
+    path_box = col.box()
+    path_col = path_box.column(align=True)
+    
+    project_root = project.root_path
+    
+    resolved_label = path_col.row()
+    resolved_label.active = False
+    resolved_label.alignment = 'RIGHT'
+    resolved_label.label(text=f"Project Root: {project_root}")
+    
+    split = path_col.split(factor=0.35)
+    left = split.row()
+    left.alignment = 'RIGHT'
+    left.label(text="Scripts Folder")
+    
+    right = split.row(align=True)
+    right.label(icon='FILE_FOLDER')
+    right.prop(config, "scripts_path", text="")
+    
+    pick_op = right.operator("automaton.pick_config_path", icon='FILE_FOLDER', text="")
+    pick_op.prop_name = "scripts_path"
+    
+    clear_op = right.operator("automaton.clear_string", icon='X', text="")
+    clear_op.target = "scripts_path"
+    clear_op.is_rule_prop = False
+        
+    col.separator()
+    
+    t_col = col.column()
+    t_col.label(text="Project Rules List:", icon='TIME')
+    
+    list_row = t_col.row()
+    list_row.template_list("AUTOMATON_UL_rules", "", config, "rules", config, "active_rule_index", rows=8)
+    
+    ctrl_col = list_row.column(align=True)
+    add_rule_op = ctrl_col.operator("automaton.add_rule", text="", icon='ADD')
+    
+    dup_rule_op = ctrl_col.operator("automaton.duplicate_rule", text="", icon='COPYDOWN')
+    
+    rm_rule_op = ctrl_col.operator("automaton.remove_rule", text="", icon='REMOVE')
+    
+    ctrl_col.separator()
+    up_op = ctrl_col.operator("automaton.move_rule", text="", icon='TRIA_UP')
+    up_op.direction = 'UP'
+    
+    down_op = ctrl_col.operator("automaton.move_rule", text="", icon='TRIA_DOWN')
+    down_op.direction = 'DOWN'
+
+    if len(config.rules) > 0 and config.active_rule_index < len(config.rules):
+        draw_rule_details(t_col, config.rules[config.active_rule_index], config)
+
 
 # ------------------------------------------------------------------------
-#    Add-on Preferences
+#    Add-on Preferences (Data Container) & Project UI
 # ------------------------------------------------------------------------
 
 class AutomatonPreferences(bpy.types.AddonPreferences):
@@ -222,106 +317,24 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
 
     def draw(self, context):
         layout = self.layout
-        
-        self.draw_general_settings(layout)
-        layout.separator()
-        self.draw_project_config(layout)
+        draw_general_settings(self, layout)
 
-    def draw_general_settings(self, layout):
-        box = layout.box()
+class AUTOMATON_PT_project_settings(bpy.types.Panel):
+    bl_label = "Automaton Rules & Settings"
+    bl_space_type = 'PROJECT'
+    bl_region_type = 'WINDOW'
+    bl_category = "Automaton"
+    
+    def draw(self, context):
+        layout = self.layout
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return
+        prefs = addon.preferences
         
-        col = box.column()
-        
-        def draw_setting_row(prop_name, label_text, icon_name):
-            split = col.split(factor=0.35)
-            left = split.row()
-            left.alignment = 'RIGHT'
-            left.label(text=label_text)
-            
-            right = split.row(align=True)
-            right.label(icon=icon_name)
-            right.prop(self, prop_name, text="")
-
-        draw_setting_row("panel_tab_name", "Tab Name", 'PROPERTIES')
-        draw_setting_row("show_in_view3d", "Show in 3D Viewport", 'VIEW3D')
-        draw_setting_row("show_in_vse", "Show in Sequence Editor", 'SEQUENCE')
-
-    def draw_project_config(self, layout):
-        if not hasattr(bpy.data, "project") or not bpy.data.project:
-            empty_box = layout.box()
-            empty_box.alert = True
-            empty_box.label(text="No Active Project. Automaton requires a Blender 5.3+ Project.", icon='ERROR')
-            return
-            
-        config = self.project_config
-        project = bpy.data.project
-        project_name = getattr(project, "name", "")
-        if not project_name:
-            project_name = "Unnamed Project"
-        
-        box = layout.box()
-        col = box.column()
-        
-        # Emphasize the Project Name with a dedicated header box
-        header_box = col.box()
-        header_row = header_box.row()
-        header_row.scale_y = 1.5
-        header_row.label(text=f"Active Project: {project_name}", icon='WORKSPACE')
-        
-        col.separator()
-        
-        path_box = col.box()
-        path_col = path_box.column(align=True)
-        
-        project_root = project.root_path
-        
-        resolved_label = path_col.row()
-        resolved_label.active = False
-        resolved_label.alignment = 'RIGHT'
-        resolved_label.label(text=f"Project Root: {project_root}")
-        
-        split = path_col.split(factor=0.35)
-        left = split.row()
-        left.alignment = 'RIGHT'
-        left.label(text="Scripts Folder")
-        
-        right = split.row(align=True)
-        right.label(icon='FILE_FOLDER')
-        right.prop(config, "scripts_path", text="")
-        
-        pick_op = right.operator("automaton.pick_config_path", icon='FILE_FOLDER', text="")
-        pick_op.prop_name = "scripts_path"
-        
-        clear_op = right.operator("automaton.clear_string", icon='X', text="")
-        clear_op.target = "scripts_path"
-        clear_op.is_rule_prop = False
-            
-        col.separator()
-        
-        t_col = col.column()
-        t_col.label(text="Project Rules List:", icon='TIME')
-        
-        list_row = t_col.row()
-        list_row.template_list("AUTOMATON_UL_rules", "", config, "rules", config, "active_rule_index", rows=8)
-        
-        ctrl_col = list_row.column(align=True)
-        add_rule_op = ctrl_col.operator("automaton.add_rule", text="", icon='ADD')
-        
-        dup_rule_op = ctrl_col.operator("automaton.duplicate_rule", text="", icon='COPYDOWN')
-        
-        rm_rule_op = ctrl_col.operator("automaton.remove_rule", text="", icon='REMOVE')
-        
-        ctrl_col.separator()
-        up_op = ctrl_col.operator("automaton.move_rule", text="", icon='TRIA_UP')
-        up_op.direction = 'UP'
-        
-        down_op = ctrl_col.operator("automaton.move_rule", text="", icon='TRIA_DOWN')
-        down_op.direction = 'DOWN'
-
-        if len(config.rules) > 0 and config.active_rule_index < len(config.rules):
-            draw_rule_details(t_col, config.rules[config.active_rule_index], config)
+        draw_project_config(prefs, layout)
 
 classes = (
     AUTOMATON_UL_rules,
     AutomatonPreferences,
+    AUTOMATON_PT_project_settings,
 )
