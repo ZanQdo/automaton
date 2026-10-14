@@ -201,12 +201,6 @@ class AutomatonLocalOverride(bpy.types.PropertyGroup):
     rule_id: bpy.props.StringProperty()
 
 class AutomatonConfig(bpy.types.PropertyGroup):
-    name: bpy.props.StringProperty(
-        name="Configuration Name",
-        description="Name of the configuration",
-        default="Project Configuration",
-        update=trigger_save
-    )
     scripts_path: bpy.props.StringProperty(
         name="Scripts Directory",
         description="Path to the scripts directory, relative to the project root",

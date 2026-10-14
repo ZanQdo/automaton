@@ -210,7 +210,7 @@ def save_config(context, config):
     if not config_path: 
         return
         
-    data = {"name": config.name, "scripts_path": getattr(config, "scripts_path", "//scripts"), "rules": []}
+    data = {"scripts_path": getattr(config, "scripts_path", "//scripts"), "rules": []}
     for rule in config.rules:
         data["rules"].append({
             "script_file": rule.script_file,
@@ -244,8 +244,6 @@ def load_config(context, config):
                 data = json.load(f)
                 
             if isinstance(data, dict):
-                if "name" in data:
-                    config.name = data.get("name", "Project Configuration")
                 if "scripts_path" in data:
                     config.scripts_path = data.get("scripts_path", "//scripts")
                 

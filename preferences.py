@@ -1,5 +1,4 @@
 import bpy
-import os
 from . import core, properties
 
 # ------------------------------------------------------------------------
