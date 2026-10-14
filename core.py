@@ -191,7 +191,7 @@ def get_rule_id(rule):
 
 def get_config_path(config=None):
     """
-    Returns the absolute path to automaton_config.json using the Project API.
+    Returns the absolute path to automaton.json using the Project API.
     """
     if hasattr(bpy.data, "project") and bpy.data.project:
         root = bpy.data.project.root_path
@@ -202,7 +202,7 @@ def get_config_path(config=None):
                     os.makedirs(blender_proj_dir, exist_ok=True)
                 except OSError:
                     return None
-            return os.path.join(blender_proj_dir, 'automaton_config.json')
+            return os.path.join(blender_proj_dir, 'automaton.json')
     return None
 
 def save_config(context, config):
