@@ -33,27 +33,12 @@ def trigger_load(self, context):
         core.load_config(context, self)
 
 def auto_detect_scripts_path(self, context):
-    """Callback when project_root changes. Sets scripts path based on Kitsu match."""
+    """Callback when project_root changes. Sets scripts path."""
     if core._is_loading_config:
         return
         
     if self.project_root:
-        is_kitsu = False
-        
-        if hasattr(core, "get_kitsu_project_root"):
-            kitsu_root = core.get_kitsu_project_root(context)
-            if kitsu_root:
-                try:
-                    abs_current = os.path.normcase(os.path.abspath(bpy.path.abspath(self.project_root)))
-                    abs_kitsu = os.path.normcase(os.path.abspath(bpy.path.abspath(kitsu_root)))
-                    is_kitsu = (abs_current == abs_kitsu)
-                except (AttributeError, ValueError, OSError):
-                    pass
-                
-        if is_kitsu:
-            self.scripts_rel_path = "svn/tools/automaton"
-        else:
-            self.scripts_rel_path = "automaton"
+        self.scripts_rel_path = "automaton"
             
     trigger_load(self, context)
 

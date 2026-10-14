@@ -78,24 +78,8 @@ class AUTOMATON_OT_add_project(bpy.types.Operator):
         if not addon: return {'CANCELLED'}
         prefs = addon.preferences
         
-        kitsu_root = core.get_kitsu_project_root(context)
-        kitsu_already_used = False
-        if kitsu_root:
-            try:
-                abs_kitsu = os.path.normcase(os.path.abspath(bpy.path.abspath(kitsu_root)))
-                for existing_project in prefs.projects:
-                    if existing_project.project_root:
-                        abs_existing = os.path.normcase(os.path.abspath(bpy.path.abspath(existing_project.project_root)))
-                        if abs_existing == abs_kitsu:
-                            kitsu_already_used = True
-                            break
-            except (AttributeError, ValueError, OSError):
-                pass
-        
         project = prefs.projects.add()
         project.name = "New Project"
-        if kitsu_root and not kitsu_already_used:
-            project.project_root = kitsu_root
             
         return {'FINISHED'}
 

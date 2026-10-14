@@ -34,16 +34,6 @@ def get_scripts_dir(project):
     rel_path = os.path.normpath(raw_rel)
     return os.path.normpath(os.path.join(root, rel_path))
 
-def get_kitsu_project_root(context):
-    """Helper to safely find the Kitsu project root directory."""
-    for key in context.preferences.addons.keys():
-        if "blender_kitsu" in key:
-            addon = context.preferences.addons.get(key)
-            if addon and hasattr(addon, "preferences"):
-                if hasattr(addon.preferences, "project_root_dir"):
-                    return addon.preferences.project_root_dir
-    return ""
-
 def get_cached_items(scripts_dir):
     """Throttles recursive directory walks and returns a tuple of (files, directories)."""
     current_time = time.time()

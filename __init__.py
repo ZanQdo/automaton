@@ -50,14 +50,6 @@ def sync_ui_with_configs():
         if panels.AUTOMATON_PT_view3d_panel.bl_category != addon_prefs.panel_tab_name:
             preferences.update_panel_category(addon_prefs, bpy.context)
         
-        # Bootstrap Kitsu root if there are no projects configured yet
-        if len(addon_prefs.projects) == 0:
-            kitsu_root = core.get_kitsu_project_root(bpy.context)
-            if kitsu_root:
-                project = addon_prefs.projects.add()
-                project.name = "Kitsu Project"
-                project.project_root = kitsu_root
-        
         for project in addon_prefs.projects:
             if project.project_root:
                 core.load_config(bpy.context, project)
