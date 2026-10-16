@@ -89,14 +89,38 @@ def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_inc
     # 0. Blender Version Check
     if blender_versions:
         current_version = bpy.app.version
-        current_v_full = f"{current_version[0]}.{current_version[1]}.{current_version[2]}"
         
         matched_version = False
         for target in (v.strip() for v in blender_versions.split(',')):
             if not target: continue
-            if current_v_full.startswith(target):
-                matched_version = True
-                break
+            
+            modifier = None
+            if target.endswith('+'):
+                modifier = '+'
+                target = target[:-1]
+            elif target.endswith('-'):
+                modifier = '-'
+                target = target[:-1]
+                
+            target_parts = tuple(int(p.strip()) for p in target.split('.') if p.strip().isdigit())
+            if not target_parts:
+                continue
+                
+            compare_version = current_version[:len(target_parts)]
+            
+            if modifier == '+':
+                if current_version >= target_parts:
+                    matched_version = True
+                    break
+            elif modifier == '-':
+                if compare_version <= target_parts:
+                    matched_version = True
+                    break
+            else:
+                if compare_version == target_parts:
+                    matched_version = True
+                    break
+                    
         if not matched_version:
             return False
 
