@@ -88,13 +88,11 @@ def get_available_scripts(self, context):
 
 SCOPE_HELP_STRING = (
     "Paths are evaluated relative to the Project Root.\n\n"
-    "Wildcard Syntax:\n"
-    "  * = Matches any directories/characters (e.g., '*/props/*')\n"
-    "  ? = Matches any single character (e.g., 'shot_0?/')\n"
-    "Auto-Wildcards:\n"
-    "  'props' becomes '*props*'\n"
-    "  'assets/' automatically anchors to root as 'assets/*'\n"
-    "Separate multiple paths with commas."
+    "Examples:\n"
+    "  'assets' = Matches the 'assets' folder exactly at the project root\n"
+    "  '*/props/*' = Matches any folder named 'props' anywhere in the project\n"
+    "  'shot_0?' = Matches 'shot_01', 'shot_02', etc., at the project root\n"
+    "\nSeparate multiple paths with commas."
 )
 
 FILE_HELP_STRING = (
