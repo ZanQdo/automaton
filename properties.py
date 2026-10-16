@@ -204,7 +204,7 @@ class AutomatonConfig(bpy.types.PropertyGroup):
     scripts_path: bpy.props.StringProperty(
         name="Scripts Directory",
         description="Path to the scripts directory, relative to the project root",
-        default="{project_root}/scripts",
+        default="scripts",
         update=trigger_save
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)

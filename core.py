@@ -31,14 +31,11 @@ def get_scripts_dir(config=None):
                 if prefs and hasattr(prefs, 'preferences'):
                     config = prefs.preferences.project_config
             
-            rel_path = getattr(config, "scripts_path", "{project_root}/scripts")
+            rel_path = getattr(config, "scripts_path", "scripts")
             
-            if rel_path.startswith("{project_root}/"):
-                rel_path = rel_path[15:]
-            elif rel_path.startswith("{project_root}"):
-                rel_path = rel_path[14:]
-            elif rel_path.startswith(('/', '\\')):
-                rel_path = rel_path[1:]
+            # Strip leading slashes so os.path.join treats it as relative
+            if rel_path.startswith(('/', '\\')) and not os.path.isabs(rel_path):
+                rel_path = rel_path.lstrip('/\\')
                 
             return os.path.normpath(os.path.join(bpy.path.abspath(root), rel_path))
     return ""
@@ -143,16 +140,10 @@ def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_inc
         has_wildcard = any(char in p for char in ['*', '?', '['])
         p_norm = os.path.normcase(p).replace('\\', '/')
         
-        if p_norm.startswith('{project_root}'):
-            if project_root_norm:
-                p_norm = project_root_norm + p_norm[14:].lstrip('/')
-            else:
-                p_norm = '*' + p_norm[14:]
-        else:
-            if project_root_norm and not p_norm.startswith('*'):
-                p_norm = project_root_norm + p_norm.lstrip('/')
-            elif not has_wildcard and not project_root_norm:
-                p_norm = f"*{p_norm}*"
+        if project_root_norm and not p_norm.startswith('*'):
+            p_norm = project_root_norm + p_norm.lstrip('/')
+        elif not has_wildcard and not project_root_norm:
+            p_norm = f"*{p_norm}*"
                 
         if not has_wildcard:
             if not p_norm.endswith('/'):
@@ -213,7 +204,7 @@ def save_config(context, config):
     if not config_path: 
         return
         
-    data = {"scripts_path": getattr(config, "scripts_path", "{project_root}/scripts"), "rules": []}
+    data = {"scripts_path": getattr(config, "scripts_path", "scripts"), "rules": []}
     for rule in config.rules:
         data["rules"].append({
             "script_file": rule.script_file,
@@ -248,7 +239,7 @@ def load_config(context, config):
                 
             if isinstance(data, dict):
                 if "scripts_path" in data:
-                    config.scripts_path = data.get("scripts_path", "{project_root}/scripts")
+                    config.scripts_path = data.get("scripts_path", "scripts")
                 
             rules_data = data if isinstance(data, list) else data.get("rules", [])
             
