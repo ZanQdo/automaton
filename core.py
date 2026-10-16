@@ -31,10 +31,12 @@ def get_scripts_dir(config=None):
                 if prefs and hasattr(prefs, 'preferences'):
                     config = prefs.preferences.project_config
             
-            rel_path = getattr(config, "scripts_path", "//scripts")
+            rel_path = getattr(config, "scripts_path", "{project_root}/scripts")
             
-            if rel_path.startswith("//"):
-                rel_path = rel_path[2:]
+            if rel_path.startswith("{project_root}/"):
+                rel_path = rel_path[15:]
+            elif rel_path.startswith("{project_root}"):
+                rel_path = rel_path[14:]
             elif rel_path.startswith(('/', '\\')):
                 rel_path = rel_path[1:]
                 
@@ -141,11 +143,11 @@ def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_inc
         has_wildcard = any(char in p for char in ['*', '?', '['])
         p_norm = os.path.normcase(p).replace('\\', '/')
         
-        if p_norm.startswith('//'):
+        if p_norm.startswith('{project_root}'):
             if project_root_norm:
-                p_norm = project_root_norm + p_norm[2:]
+                p_norm = project_root_norm + p_norm[14:].lstrip('/')
             else:
-                p_norm = '*' + p_norm[1:]
+                p_norm = '*' + p_norm[14:]
                 
             if not has_wildcard:
                 if not p_norm.endswith('/'):
@@ -209,7 +211,7 @@ def save_config(context, config):
     if not config_path: 
         return
         
-    data = {"scripts_path": getattr(config, "scripts_path", "//scripts"), "rules": []}
+    data = {"scripts_path": getattr(config, "scripts_path", "{project_root}/scripts"), "rules": []}
     for rule in config.rules:
         data["rules"].append({
             "script_file": rule.script_file,
@@ -244,7 +246,7 @@ def load_config(context, config):
                 
             if isinstance(data, dict):
                 if "scripts_path" in data:
-                    config.scripts_path = data.get("scripts_path", "//scripts")
+                    config.scripts_path = data.get("scripts_path", "{project_root}/scripts")
                 
             rules_data = data if isinstance(data, list) else data.get("rules", [])
             

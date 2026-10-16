@@ -241,12 +241,18 @@ class AUTOMATON_OT_pick_config_path(bpy.types.Operator):
         if hasattr(bpy.data, "project") and bpy.data.project:
             current_dir = bpy.path.abspath(bpy.data.project.root_path)
         else:
-            current_dir = "//"
+            current_dir = "{project_root}/"
         
         # Try to start at the currently set path
         current_val = getattr(config, self.prop_name, "")
         if current_val:
-            rel = current_val[2:] if current_val.startswith('//') else current_val
+            if current_val.startswith('{project_root}/'):
+                rel = current_val[15:]
+            elif current_val.startswith('{project_root}'):
+                rel = current_val[14:]
+            else:
+                rel = current_val
+                
             combined = os.path.normpath(os.path.join(current_dir, rel))
             if os.path.exists(combined):
                 current_dir = combined
@@ -275,9 +281,9 @@ class AUTOMATON_OT_pick_config_path(bpy.types.Operator):
                     rel = ""
                 
                 if rel:
-                    result_path = "//" + rel
+                    result_path = "{project_root}/" + rel
                 else:
-                    result_path = "//"
+                    result_path = "{project_root}/"
             except ValueError:
                 result_path = self.directory
         
@@ -302,7 +308,7 @@ class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
         if hasattr(bpy.data, "project") and bpy.data.project:
             current_dir = bpy.path.abspath(bpy.data.project.root_path)
         else:
-            current_dir = "//"
+            current_dir = "{project_root}/"
         
         # Try to start at the currently set path
         if 0 <= config.active_rule_index < len(config.rules):
@@ -310,8 +316,13 @@ class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
             current_val = getattr(rule, self.prop_name, "")
             
             if current_val:
-                # Remove leading //
-                rel = current_val[2:] if current_val.startswith('//') else current_val
+                if current_val.startswith('{project_root}/'):
+                    rel = current_val[15:]
+                elif current_val.startswith('{project_root}'):
+                    rel = current_val[14:]
+                else:
+                    rel = current_val
+                    
                 combined = os.path.normpath(os.path.join(current_dir, rel))
                 if os.path.exists(combined):
                     current_dir = combined
@@ -340,9 +351,9 @@ class AUTOMATON_OT_pick_rule_path(bpy.types.Operator):
                     rel = ""
                 
                 if rel:
-                    result_path = "//" + rel
+                    result_path = "{project_root}/" + rel
                 else:
-                    result_path = "//"
+                    result_path = "{project_root}/"
             except ValueError:
                 result_path = self.directory
         

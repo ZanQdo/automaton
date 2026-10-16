@@ -90,10 +90,10 @@ SCOPE_HELP_STRING = (
     "Directory Wildcard Syntax:\n"
     "  * = Matches any directories/characters (e.g., '*/characters/*')\n"
     "  ? = Matches any single character (e.g., 'shot_0?/')\n"
-    "  // = Starts match strictly from Project Root (e.g., '//assets/')\n"
+    "  {project_root} = Starts match strictly from Project Root (e.g., '{project_root}/assets/')\n"
     "Auto-Wildcards:\n"
     "  'chars' becomes '*chars*'\n"
-    "  '//assets' becomes '//assets/*'\n"
+    "  '{project_root}/assets' becomes '{project_root}/assets/*'\n"
     "Separate multiple paths with commas."
 )
 
@@ -204,7 +204,7 @@ class AutomatonConfig(bpy.types.PropertyGroup):
     scripts_path: bpy.props.StringProperty(
         name="Scripts Directory",
         description="Path to the scripts directory, relative to the project root",
-        default="//scripts",
+        default="{project_root}/scripts",
         update=trigger_save
     )
     rules: bpy.props.CollectionProperty(type=AutomatonRule)
