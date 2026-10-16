@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "automaton"
-version = "5.3.0"
+version = "5.3.1"
 name = "Automaton"
 tagline = "Automate anything"
 maintainer = "Daniel Salazar"
