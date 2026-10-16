@@ -150,7 +150,7 @@ class AutomatonRule(bpy.types.PropertyGroup):
     )
     blender_versions: bpy.props.StringProperty(
         name="Blender Versions",
-        description="List of Blender versions to target. Use + or - modifiers. Separate with commas (e.g., '4.2, 5.1+, 4.0-'). Leave empty to run on all",
+        description="Target specific versions (comma-separated). Use '+' for 'this version or newer' (e.g., '5.2+') and '-' for 'this version or older' (e.g., '4.0-'). Leave empty to run on all",
         default="",
         update=trigger_save
     )
