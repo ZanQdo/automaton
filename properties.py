@@ -96,12 +96,12 @@ SCOPE_HELP_STRING = (
 )
 
 FILE_HELP_STRING = (
-    "File Wildcard Syntax:\n"
-    "  * = Matches any characters (e.g., '*_rig.blend')\n"
-    "  ? = Matches any single character (e.g., 'shot_0?.blend')\n"
-    "Auto-Wildcards:\n"
-    "  'rig' becomes '*rig*'\n"
-    "Separate multiple filenames with commas."
+    "File matching evaluates the blend file's name.\n\n"
+    "Examples:\n"
+    "  'rig' = Matches any file containing 'rig' (e.g., 'hero_rig.blend')\n"
+    "  '*_v01.blend' = Matches files ending with '_v01.blend'\n"
+    "  'shot_0?.blend' = Matches 'shot_01.blend', 'shot_02.blend', etc.\n"
+    "\nSeparate multiple filenames with commas."
 )
 
 class AutomatonRule(bpy.types.PropertyGroup):
