@@ -148,15 +148,17 @@ def check_rule_conditions(config, filepath, file_filter, file_exclude, scope_inc
                 p_norm = project_root_norm + p_norm[14:].lstrip('/')
             else:
                 p_norm = '*' + p_norm[14:]
-                
-            if not has_wildcard:
-                if not p_norm.endswith('/'):
-                    p_norm += '/*'
-                else:
-                    p_norm += '*'
         else:
-            if not has_wildcard:
+            if project_root_norm and not p_norm.startswith('*'):
+                p_norm = project_root_norm + p_norm.lstrip('/')
+            elif not has_wildcard and not project_root_norm:
                 p_norm = f"*{p_norm}*"
+                
+        if not has_wildcard:
+            if not p_norm.endswith('/'):
+                p_norm += '/*'
+            else:
+                p_norm += '*'
                 
         return fnmatch.fnmatch(filepath_norm, p_norm) or fnmatch.fnmatch(filepath_norm, '*' + p_norm)
 

@@ -87,13 +87,13 @@ def get_available_scripts(self, context):
 # ------------------------------------------------------------------------
 
 SCOPE_HELP_STRING = (
-    "Directory Wildcard Syntax:\n"
+    "Paths are evaluated relative to the Project Root.\n\n"
+    "Wildcard Syntax:\n"
     "  * = Matches any directories/characters (e.g., '*/characters/*')\n"
     "  ? = Matches any single character (e.g., 'shot_0?/')\n"
-    "  {project_root} = Starts match strictly from Project Root (e.g., '{project_root}/assets/')\n"
     "Auto-Wildcards:\n"
     "  'chars' becomes '*chars*'\n"
-    "  '{project_root}/assets' becomes '{project_root}/assets/*'\n"
+    "  'assets/' automatically anchors to root as 'assets/*'\n"
     "Separate multiple paths with commas."
 )
 
@@ -154,15 +154,16 @@ class AutomatonRule(bpy.types.PropertyGroup):
         default="",
         update=trigger_save
     )
+    
     dir_scope_include: bpy.props.StringProperty(
         name="Directory Scope (Include)",
-        description=f"Only run if the blend file exists inside these directories.\n\n{SCOPE_HELP_STRING}",
+        description=f"Restrict execution to specific sub-directories within the project.\n\n{SCOPE_HELP_STRING}",
         default="",
         update=trigger_save
     )
     dir_scope_exclude: bpy.props.StringProperty(
         name="Directory Scope (Exclude)",
-        description=f"Skip running if the blend file exists inside these directories.\n\n{SCOPE_HELP_STRING}",
+        description=f"Skip execution if the blend file is located in these project sub-directories.\n\n{SCOPE_HELP_STRING}",
         default="",
         update=trigger_save
     )
