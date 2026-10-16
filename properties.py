@@ -89,10 +89,10 @@ def get_available_scripts(self, context):
 SCOPE_HELP_STRING = (
     "Paths are evaluated relative to the Project Root.\n\n"
     "Wildcard Syntax:\n"
-    "  * = Matches any directories/characters (e.g., '*/characters/*')\n"
+    "  * = Matches any directories/characters (e.g., '*/props/*')\n"
     "  ? = Matches any single character (e.g., 'shot_0?/')\n"
     "Auto-Wildcards:\n"
-    "  'chars' becomes '*chars*'\n"
+    "  'props' becomes '*props*'\n"
     "  'assets/' automatically anchors to root as 'assets/*'\n"
     "Separate multiple paths with commas."
 )
@@ -154,7 +154,6 @@ class AutomatonRule(bpy.types.PropertyGroup):
         default="",
         update=trigger_save
     )
-    
     dir_scope_include: bpy.props.StringProperty(
         name="Directory Scope (Include)",
         description=f"Restrict execution to specific sub-directories within the project.\n\n{SCOPE_HELP_STRING}",
