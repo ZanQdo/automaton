@@ -215,7 +215,7 @@ def draw_general_settings(prefs, layout):
     draw_setting_row("show_in_view3d", "Show in 3D Viewport", 'VIEW3D')
     draw_setting_row("show_in_vse", "Show in Sequence Editor", 'SEQUENCE')
 
-def draw_project_config(prefs, layout):
+def draw_project_settings(prefs, layout):
     if not hasattr(bpy.data, "project") or not bpy.data.project:
         empty_box = layout.box()
         empty_box.alert = True
@@ -225,11 +225,7 @@ def draw_project_config(prefs, layout):
     config = prefs.project_config
     project = bpy.data.project
     
-    box = layout.box()
-    col = box.column()
-    
-    path_box = col.box()
-    path_col = path_box.column(align=True)
+    path_col = layout.column(align=True)
     
     project_root = project.root_path
     
@@ -253,11 +249,11 @@ def draw_project_config(prefs, layout):
     clear_op = right.operator("automaton.clear_string", icon='X', text="")
     clear_op.target = "scripts_path"
     clear_op.is_rule_prop = False
-        
-    col.separator()
+
+def draw_project_rules(prefs, layout):
+    config = prefs.project_config
     
-    t_col = col.column()
-    t_col.label(text="Project Rules List:", icon='TIME')
+    t_col = layout.column()
     
     list_row = t_col.row()
     list_row.template_list("AUTOMATON_UL_rules", "", config, "rules", config, "active_rule_index", rows=8)
@@ -309,7 +305,7 @@ class AutomatonPreferences(bpy.types.AddonPreferences):
         draw_general_settings(self, layout)
 
 class AUTOMATON_PT_project_settings(bpy.types.Panel):
-    bl_label = "Automaton Rules & Settings"
+    bl_label = "Settings"
     bl_space_type = 'PROJECT'
     bl_region_type = 'WINDOW'
     bl_category = "Automaton"
@@ -320,10 +316,29 @@ class AUTOMATON_PT_project_settings(bpy.types.Panel):
         if not addon: return
         prefs = addon.preferences
         
-        draw_project_config(prefs, layout)
+        draw_project_settings(prefs, layout)
+
+class AUTOMATON_PT_project_rules(bpy.types.Panel):
+    bl_label = "Rules"
+    bl_space_type = 'PROJECT'
+    bl_region_type = 'WINDOW'
+    bl_category = "Automaton"
+    
+    @classmethod
+    def poll(cls, context):
+        return hasattr(bpy.data, "project") and bool(bpy.data.project)
+    
+    def draw(self, context):
+        layout = self.layout
+        addon = context.preferences.addons.get(__package__)
+        if not addon: return
+        prefs = addon.preferences
+        
+        draw_project_rules(prefs, layout)
 
 classes = (
     AUTOMATON_UL_rules,
     AutomatonPreferences,
     AUTOMATON_PT_project_settings,
+    AUTOMATON_PT_project_rules,
 )
