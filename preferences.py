@@ -224,20 +224,9 @@ def draw_project_config(prefs, layout):
         
     config = prefs.project_config
     project = bpy.data.project
-    project_name = getattr(project, "name", "")
-    if not project_name:
-        project_name = "Unnamed Project"
     
     box = layout.box()
     col = box.column()
-    
-    # Emphasize the Project Name with a dedicated header box
-    header_box = col.box()
-    header_row = header_box.row()
-    header_row.scale_y = 1.5
-    header_row.label(text=f"Active Project: {project_name}", icon='WORKSPACE')
-    
-    col.separator()
     
     path_box = col.box()
     path_col = path_box.column(align=True)
